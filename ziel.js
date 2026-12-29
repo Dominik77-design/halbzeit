@@ -58,4 +58,26 @@ function month(p, days, ym, t) {
   r.next = len < 10 ? '' : td / r.weeks < 4 ? 'Vier Trainingstage pro Woche. Eine einzige Einheit am Tag zählt schon.' : sl.length >= 7 && r.good / sl.length < .5 ? 'Früher ins Bett. Weniger als die Hälfte deiner Nächte hatte sieben Stunden.' : r.cardio < c * .8 ? `Mehr Ausdauer. Bis ${c} Minuten fehlen dir im Schnitt ${Math.round(c - r.cardio)} pro Woche.` : p.tag !== false && r.prot > 0 && r.prot / len < .5 ? 'Öfter genug Eiweiß, am einfachsten schon beim Frühstück.' : 'Genau so weitermachen.';
   return r;
 }
-if (typeof module !== 'undefined') module.exports = { glasses, tired, cardioMin, birthday, stages, goals, month };
+// Start-Challenge ab dem Programmstart: need geschaffte Tage am Stück.
+// Ein Tag zählt mit Gewicht und beiden Einheiten, am Comeback-Tag reicht eine. Leichte Tage zählen voll. Nichts wird extra gespeichert.
+const CHAL = { need: 21 };
+const chalOpen = x => [!(x?.kg > 0) && 'Gewicht', ...(isBack(x) ? [] : [!x?.am?.done && 'Morgentraining', !x?.pm?.done && 'Abendtraining'])].filter(Boolean);
+function challenge(p, days, t) {
+  const from = p.start, need = CHAL.need, out = { need, from, run: 0, best: 0, breaks: 0, fin: null };
+  if (t < from) return { ...out, wait: diff(t, from), end: add(from, need - 1) };
+  let lost = 0;
+  for (let d = from; d <= t; d = add(d, 1)) {
+    if (!chalOpen(days[d]).length) { out.run++; out.best = Math.max(out.best, out.run); if (out.run === need) { out.fin = d; break; } }
+    else if (d < t) { lost = out.run; if (out.run) out.breaks++; out.run = 0; }
+  }
+  const y = add(t, -1), open = chalOpen(days[t]);
+  // Fehlt gestern etwas, lässt sich der Tag noch nachtragen.
+  const late = !out.fin && y >= from && chalOpen(days[y]).length && (lost || days[y]?.kg > 0 || trained(days[y])) ? chalOpen(days[y]) : null;
+  return { ...out, late, today: open, a: out.fin && add(out.fin, 1 - need), end: out.fin || add(t, need - out.run - (open.length ? 1 : 0)) };
+}
+// Auswertung der geschafften Tage.
+function chalSum(days, c) {
+  const X = [...Array(c.need)].map((_, i) => days[add(c.a, i)] || {}), U = X.flatMap(x => [x.am, x.pm]).filter(u => u?.done), m = a => a.reduce((x, y) => x + +y.kg, 0) / a.length;
+  return { units: U.length, min: U.reduce((n, u) => n + (u.cb ? 5 : u.long ? 28 : 10), 0), ex: new Set(U.flatMap(u => u.ex || [])).size, easy: X.filter(x => x.easy).length, kg: m(X.slice(-5)) - m(X.slice(0, 5)) };
+}
+if (typeof module !== 'undefined') module.exports = { CHAL, challenge, chalOpen, chalSum, glasses, tired, cardioMin, birthday, stages, goals, month };

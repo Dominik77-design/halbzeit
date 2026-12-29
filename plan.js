@@ -524,4 +524,4 @@ function streak(days, today) {
   return n;
 }
 const waiting = (days, today) => comeback(days, today) && !trained(days[today]);
-if (typeof module !== 'undefined') module.exports = { since, diff, trained, startKg, dbs, weak, options, balance, longOk, longDone, topReps, mastered, doneSets, MG, coreList, lastSets, target, roadmap, comeback, waiting, better, surpriseFor, perSide, SURPRISE, CORE, eff, care, skillFor, PGROUP, PATHS, HOLD, MUSC, bests, stageOf, skillsOf, FOCUS, GROUP, EX, SLOT, WEEK, session, levels, nextSwap, streak, add, allowed, iso, programWeek, wd };
+if (typeof module !== 'undefined') module.exports = { isBack, since, diff, trained, startKg, dbs, weak, options, balance, longOk, longDone, topReps, mastered, doneSets, MG, coreList, lastSets, target, roadmap, comeback, waiting, better, surpriseFor, perSide, SURPRISE, CORE, eff, care, skillFor, PGROUP, PATHS, HOLD, MUSC, bests, stageOf, skillsOf, FOCUS, GROUP, EX, SLOT, WEEK, session, levels, nextSwap, streak, add, allowed, iso, programWeek, wd };

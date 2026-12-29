@@ -157,8 +157,8 @@ const IOS = `<p>Ein Kurzbefehl liest deine Schritte aus Apple Health und kopiert
 <p class="mut">Die Namen der Aktionen können je nach iOS-Version leicht abweichen.</p>`;
 function vHeute(p) {
   const d = dayOf(cur), t = today(), n = streak(since(p, days(), t), t), wk = programWeek(p, cur), before = t < p.start && cur === t;
-  return `<p class="brand">Halbzeit</p><div class="top"><button data-a="day" data-v="-1" aria-label="Vorheriger Tag">‹</button><div><h1>${cur === t ? 'Heute' : cur === add(t, -1) ? 'Gestern' : D(cur, { weekday: 'long' })}</h1><p class="mut">${D(cur, { weekday: 'long', day: 'numeric', month: 'long' })}. ${before ? `Dein Programm startet am ${D(p.start, { day: 'numeric', month: 'long' })}, loslegen kannst du schon jetzt.` : `Woche ${wk}${wk % 4 === 0 ? ', leichtere Woche' : ''}${n > 1 ? `. Serie: ${n} Trainingstage` : ''}`}</p></div><button data-a="day" data-v="1" aria-label="Nächster Tag" ${cur >= t ? 'disabled' : ''}>›</button></div>
-  ${still()}<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div>${checkCard(p)}${cur === t && testDue() ? `<section class="tcard"><div><h2>Einstufungstest</h2><p>${testDue()}</p></div><button class="btn" data-a="test">Test starten</button></section>` : ''}${cur === t && !testDue() && lastTest() !== t && bodyDue() ? `<section class="tcard"><div><h2>Körper-Check</h2><p>${bodyDue()}</p></div><button class="btn" data-a="body">Check starten</button></section>` : ''}${countLine(p)}${roadLine(p)}<div class="steps4" id="strip">${strip(d)}</div><div class="day">
+  return `<p class="brand">Halbzeit</p><div class="top"><button data-a="day" data-v="-1" aria-label="Vorheriger Tag">‹</button><div><h1>${cur === t ? 'Heute' : cur === add(t, -1) ? 'Gestern' : D(cur, { weekday: 'long' })}</h1><p class="mut">${D(cur, { weekday: 'long', day: 'numeric', month: 'long' })}. ${before ? `Dein Programm startet am ${D(p.start, { day: 'numeric', month: 'long' })}, loslegen kannst du schon jetzt.` : `Woche ${wk}${wk % 4 === 0 ? ', leichtere Woche' : ''}${n > 1 && !chalOn(p) ? `. Serie: ${n} Trainingstage` : ''}`}</p></div><button data-a="day" data-v="1" aria-label="Nächster Tag" ${cur >= t ? 'disabled' : ''}>›</button></div>
+  ${still()}<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div><div id="chal">${chalCard(p)}</div>${checkCard(p)}${cur === t && testDue() ? `<section class="tcard"><div><h2>Einstufungstest</h2><p>${testDue()}</p></div><button class="btn" data-a="test">Test starten</button></section>` : ''}${cur === t && !testDue() && lastTest() !== t && bodyDue() ? `<section class="tcard"><div><h2>Körper-Check</h2><p>${bodyDue()}</p></div><button class="btn" data-a="body">Check starten</button></section>` : ''}${countLine(p)}${roadLine(p)}<div class="steps4" id="strip">${strip(d)}</div><div class="day">
   <section class="card kg"><h2><label for="kg">Gewicht</label></h2><div class="kgrow"><button data-a="kg" data-v="-0.1" aria-label="100 Gramm weniger">−</button><div class="unit" style="flex:1"><input type="text" id="kg" inputmode="decimal" autocomplete="off" value="${d.kg > 0 ? num(d.kg) : ''}" placeholder="${lastKg(cur) ? num(lastKg(cur)) : '0,0'}"><span>kg</span></div><button data-a="kg" data-v="0.1" aria-label="100 Gramm mehr">+</button></div><p class="mut" id="kgn" style="margin-top:8px">${kgNote(p)}</p></section>
   ${card(p, 'am')}
   <section class="card mv"><h2>Bewegung</h2><div class="f3"><div class="w"><label class="t" for="steps">Schritte</label><input type="text" id="steps" inputmode="numeric" autocomplete="off" value="${d.steps > 0 ? int(d.steps) : ''}" placeholder="0"></div>
@@ -168,6 +168,37 @@ function vHeute(p) {
   ${card(p, 'pm')}${protCard(p)}${kopfCard(p)}</div>
   <p class="mut" style="margin-top:14px">Tippe oben auf „Tag anpassen“, wenn du müde bist, Muskelkater hast oder leise trainieren willst. „Überrasch mich“ mischt die wechselnden Übungen neu, dein fester Kern bleibt.</p>`;
 }
+/* ---------- Start-Challenge ---------- */
+const CHW = [['Ankommen', 'Trainiere möglichst immer zur gleichen Zeit und leg die Hanteln am Abend vorher bereit.'], ['Dranbleiben', 'Häng das Training an etwas, das du ohnehin tust, zum Beispiel ans Zähneputzen.'], ['Dein Rhythmus', 'Überleg dir jetzt, welche Zeiten nach der Challenge bleiben sollen.']];
+const LD = x => D(x, { day: 'numeric', month: 'long' }), und = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' und ' + a.at(-1) : a[0];
+const chalOn = (p, c = challenge(p, days(), today())) => !c.wait && !c.fin;
+function chalCard(p) {
+  const t = today(); if (cur !== t) return '';
+  const c = challenge(p, days(), t), n = c.need;
+  if (c.fin) return diff(c.fin, t) > 7 ? '' : `<section class="chal fin1"><h2>${n} Tage am Stück geschafft!</h2><p>Vom ${LD(c.a)} bis ${LD(c.fin)}, ohne einen Tag auszulassen. Stark.</p><button class="btn" data-a="chal">Auswertung ansehen</button></section>`;
+  const did = !c.wait && !c.today.length, k = Math.min(CHW.length - 1, Math.floor((did ? c.run - 1 : c.run) / 7)), goal = Math.min(n, (k + 1) * 7), left = n - c.run, mark = did && c.run % 7 === 0;
+  const say = c.wait ? `Start ${c.wait === 1 ? 'morgen' : `am ${LD(c.from)}`}. Ohne Aussetzer bist du am ${LD(c.end)} fertig.`
+    : did ? `${mark ? `Etappe ${c.run / 7} geschafft.` : `Tag ${c.run} geschafft.`} Noch ${left} ${left === 1 ? 'Tag' : 'Tage'}, Ziel am ${LD(c.end)}.`
+    : `Heute fehlt noch: ${und(waiting(since(p, days(), t), t) ? [...c.today.filter(x => x === 'Gewicht'), 'die kurze Einheit'] : c.today)}.`;
+  const re = !c.wait && !c.run && !c.late && c.best ? `<p>${did ? '' : 'Neuer Anlauf. '}Dein längster Lauf bisher: ${c.best} ${c.best === 1 ? 'Tag' : 'Tage'}. Neues Ziel: ${LD(c.end)}.</p>` : '';
+  const late = c.late ? `<p>Gestern fehlt: ${und(c.late)}. Hast du es gemacht, trag es nach, dann zählt der Tag mit. Sonst beginnt heute ein neuer Anlauf.</p><button class="txt" data-a="day" data-v="-1">Gestern nachtragen</button>` : '';
+  return `<section class="chal"><header><h2>${n} Tage am Stück</h2><b>${c.run} von ${n}</b></header>
+  <div class="c21" role="img" aria-label="${c.run} von ${n} Tagen geschafft">${[...Array(n)].map((_, i) => `<i class="${i < c.run ? 'on' : i === c.run && !c.wait && !did ? 'nx' : ''}"></i>`).join('')}</div>
+  <p>${say}</p>${late}${re}
+  <details data-d="chal" ${open.chal ? 'open' : ''}><summary>Etappe ${k + 1}: ${CHW[k][0]}, bis Tag ${goal}</summary><p>${CHW[k][1]}</p>
+  <p><b>Ein Tag zählt</b> mit Gewicht, Morgentraining und Abendtraining. Leichtere Einheiten über „Tag anpassen“ zählen voll. An einem Comeback-Tag reicht die kurze Einheit.</p>
+  <p><b>Ein Tag ausgelassen?</b> Dann beginnt der Zähler am nächsten Tag neu.${diff(c.from, t) < 7 ? ' Passiert das in der ersten Woche, schaffst du die ' + n + ' Tage trotzdem noch innerhalb von vier Wochen.' : ''}</p>
+  <p><b>Krank oder Schmerzen?</b> Mach Pause, auch wenn der Zähler dann neu beginnt. Bei Fieber, Schmerzen in der Brust oder Schwindel trainierst du nicht. Hält etwas an, frag eine Ärztin oder einen Arzt.</p></details></section>`;
+}
+function chalEnd() {
+  const p = profile(), c = challenge(p, days(), today()); if (!c.fin) return;
+  const s = chalSum(days(), c), kg = Math.round(s.kg * 10) / 10, d66 = add(c.a, 65), row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
+  flush(); back = null; resume = false; $('info').innerHTML = `<div class="sheet mb"><div class="ptop"><h1>${c.need} Tage am Stück</h1><button data-a="iclose">Fertig</button></div><p>Vom ${LD(c.a)} bis ${LD(c.fin)}${c.breaks ? `, im ${c.breaks + 1}. Anlauf` : ', gleich im ersten Anlauf'}.</p>
+  <dl>${row('Einheiten', int(s.units))}${row('Trainingszeit', `${int(s.min)} Minuten`)}${row('Verschiedene Übungen', int(s.ex))}${s.easy ? row('Davon leichtere Tage', int(s.easy)) : ''}${row('Gewicht', kg ? `${kg > 0 ? '+' : '−'}${num(Math.abs(kg))} kg` : 'unverändert')}</dl><p class="mut">Beim Gewicht vergleicht die App den Schnitt der ersten und der letzten fünf Tage.</p>
+  <h2>So geht es weiter</h2><p>Der Anfang steht. Bis sich etwas von selbst anfühlt, dauert es oft länger: In einer <a href="https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit">Studie</a> waren es im Schnitt 66 Tage.${today() < d66 ? ` Dein Tag 66 wäre der ${LD(d66)}.` : ''}</p><p>Ab jetzt darfst du wieder einen Tag auslassen. In der Studie hat ein einzelner verpasster Tag kaum geschadet, und deine normale Serie bleibt dabei bestehen.</p><button class="btn" data-a="chalgo" style="margin-top:14px">${stages(p, today()) ? 'Zu deinen Etappen' : 'Zum Verlauf'}</button></div>`;
+  $('info').hidden = false; $('info').scrollTop = 0; V.inert = true; document.body.style.overflow = 'hidden'; $('info').querySelector('button').focus();
+}
+const chalLine = p => { const c = challenge(p, days(), today()); return c.fin ? `<button class="rline" data-a="chal"><span>Challenge geschafft</span><b>${c.need} Tage am Stück, ${short(c.a)} bis ${short(c.fin)}</b></button>` : ''; };
 /* ---------- Schlaf, Energie, Eiweiß: freiwillig, je ein Tipp ---------- */
 const SL = ['', 'unter 5', '5 bis 6', '6 bis 7', '7 oder mehr'], EN = ['', 'leer', 'geht so', 'gut'];
 function checkCard(p) {
@@ -231,8 +262,8 @@ const adOn = (d, k) => k === 'easy' ? !!d.easy : k === 'quiet' || k === 'nogear'
 function coach(p) {
   const d = dayOf(cur), a = AD.filter(([k]) => adOn(d, k)), am = session(p, days(), cur, 'am'), pm = session(p, days(), cur, 'pm'), prev = Object.keys(days()).filter(x => x < cur && ['am', 'pm'].some(q => days()[x][q]?.fb)).sort().pop(), y = prev && (days()[prev].pm?.fb || days()[prev].am?.fb);
   if (d.am?.done && d.pm?.done) return 'Beide Einheiten geschafft. Jetzt ist Erholung dran.';
-  if ([am, pm].some(x => x.focus === 'comeback')) return `Schön, dass du wieder da bist. ${am.focus === 'comeback' && pm.focus === 'comeback' ? 'Fünf leichte Minuten reichen heute, morgens oder abends.' : 'Fünf leichte Minuten reichen heute.'} ${streak(since(p, days(), cur), cur) > 1 ? 'Deine Serie bleibt, und der Tag zählt doppelt.' : 'Der Tag zählt doppelt für deine Serie.'}`;
-  if (d.am?.cb || d.pm?.cb) return 'Comeback geschafft. Der Tag zählt doppelt. Wenn du noch Lust hast, wartet eine ruhige Einheit.';
+  if ([am, pm].some(x => x.focus === 'comeback')) return `Schön, dass du wieder da bist. ${am.focus === 'comeback' && pm.focus === 'comeback' ? 'Fünf leichte Minuten reichen heute, morgens oder abends.' : 'Fünf leichte Minuten reichen heute.'} ${chalOn(p) ? '' : streak(since(p, days(), cur), cur) > 1 ? 'Deine Serie bleibt, und der Tag zählt doppelt.' : 'Der Tag zählt doppelt für deine Serie.'}`;
+  if (d.am?.cb || d.pm?.cb) return `Comeback geschafft.${chalOn(p) ? '' : ' Der Tag zählt doppelt.'} Wenn du noch Lust hast, wartet eine ruhige Einheit.`;
   if (d.easy && d.auto && a.length === 1) return `${d.check?.s < 3 ? 'Kurze Nacht' : 'Wenig Energie'}. Das Training ist heute leichter. Ändern kannst du das unter „Tag anpassen“.`;
   if (a.length) return `Angepasst für heute: ${a.map(x => x[1].replace(', bitte leichter', '')).join(', ')}.`;
   const why = y === 'hart' ? 'Zuletzt war es zu hart, deshalb nehme ich etwas Tempo raus.' : y === 'leicht' ? 'Zuletzt war es zu leicht, deshalb ziehe ich an.' : pm.surprise ? 'Heute Abend wartet eine Überraschung.' : am.light ? 'Leichtere Woche: weniger Belastung, damit du stärker zurückkommst.' : pm.skill ? `Heute Abend arbeitest du am Skill ${PATHS[pm.skill.k].name}.` : 'Saubere Technik geht vor Tempo.';
@@ -247,7 +278,7 @@ function saveField(id, date) {
   if (bad) { n.textContent = msg; return; }
   const val = v === null || (id !== 'kg' && v === 0) ? null : Math.round(v * 10) / 10;
   if ((dayOf(date)[id] ?? null) !== val) put(date, { [id]: val });
-  $('kgn').textContent = kgNote(p); $('mvn').textContent = mvNote(p, dayOf(date)); $('mvb').style.width = mvPct(p, dayOf(date)) + '%'; $('strip').innerHTML = strip(dayOf(date));
+  $('kgn').textContent = kgNote(p); $('mvn').textContent = mvNote(p, dayOf(date)); $('mvb').style.width = mvPct(p, dayOf(date)) + '%'; $('strip').innerHTML = strip(dayOf(date)); $('chal').innerHTML = chalCard(p);
 }
 V.addEventListener('input', e => { const i = e.target.id; if (LIM[i]) { clearTimeout(deb[i]); const d = cur; deb[i] = setTimeout(() => saveField(i, d), 900); } if (e.target.form?.id === 'pf') form = read(); });
 V.addEventListener('change', e => { if (LIM[e.target.id]) saveField(e.target.id, cur); });
@@ -419,7 +450,7 @@ function badges(p) {
   const a = days(), K = Object.keys(a).sort(), n = K.reduce((x, d) => x + !!a[d].am?.done + !!a[d].pm?.done, 0), b = bests(a), full = K.filter(d => a[d].am?.done && a[d].pm?.done).length;
   let run = 0, top = 0, prev = ''; K.filter(d => trained(a[d])).forEach(d => { run = prev && add(prev, 1) === d ? run + 1 : 1; top = Math.max(top, run); prev = d; });
   const st = K.reduce((x, d) => x + (+a[d].steps || 0), 0);
-  const L = [['Erste Einheit', n, 1], ['10 + 10 an einem Tag', full, 1], ['7 Tage in Folge', top, 7], ['30 Tage in Folge', top, 30], ['Comeback geschafft', K.filter(d => isBack(a[d])).length, 1], ['50 verschiedene Übungen', triedBefore('9').size, 50], ['Erstes Gedicht auswendig', Object.keys(kopfStand(since(p, a, today()), today()).fin).length, 1], ['25 Einheiten', n, 25], ['100 Einheiten', n, 100], ['Erster Klimmzug', b.klimmzug?.n || 0, 1], ['10 Klimmzüge am Stück', b.klimmzug?.n || 0, 10], ['L-Sit, 10 Sekunden', b.lsit?.n || 0, 10], ['Freier Handstand', b.handstand?.n || 0, 5], ['Erster Pistol Squat', b.pistol?.n || 0, 1], ['100.000 Schritte', st, 100000]];
+  const L = [['Erste Einheit', n, 1], ['10 + 10 an einem Tag', full, 1], ['7 Tage in Folge', top, 7], ['Challenge, 21 Tage komplett', challenge(p, a, today()).best, CHAL.need], ['30 Tage in Folge', top, 30], ['Comeback geschafft', K.filter(d => isBack(a[d])).length, 1], ['50 verschiedene Übungen', triedBefore('9').size, 50], ['Erstes Gedicht auswendig', Object.keys(kopfStand(since(p, a, today()), today()).fin).length, 1], ['25 Einheiten', n, 25], ['100 Einheiten', n, 100], ['Erster Klimmzug', b.klimmzug?.n || 0, 1], ['10 Klimmzüge am Stück', b.klimmzug?.n || 0, 10], ['L-Sit, 10 Sekunden', b.lsit?.n || 0, 10], ['Freier Handstand', b.handstand?.n || 0, 5], ['Erster Pistol Squat', b.pistol?.n || 0, 1], ['100.000 Schritte', st, 100000]];
   return `<section class="sec"><h2>Abzeichen</h2><p class="mut" style="margin-bottom:10px">${L.filter(x => x[1] >= x[2]).length} von ${L.length} erreicht</p><div class="badges">${L.map(([t, v, g]) => `<div class="${v >= g ? 'on' : ''}"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z"/>${v >= g ? '<path class="tick" d="M12.5 20.5l5 5 10-11"/>' : ''}</svg><b>${t}</b><small>${v >= g ? 'Erreicht' : `${int(v)} von ${int(g)}`}</small></div>`).join('')}</div></section>`;
 }
 function bestList() {
@@ -444,7 +475,7 @@ function vVerlauf(p) {
   const L = levels(p, all, add(t, 1)), first = add(mon, -28), keys = Object.keys(all).filter(d => done4(all[d]).some(Boolean)).sort().reverse();
   const w = Object.keys(all).filter(d => all[d].kg > 0).length;
   return `<h1>Verlauf</h1>${countdown(p)}<div class="tiles"><div class="card"><b>${u}</b>von 14 Einheiten diese Woche</div><div class="card"><b>${streak(since(p, all, t), t)}</b>Trainingstage in deiner Serie</div><div class="card"><b>${st.length ? int(avg(st)) : '–'}</b>Schritte im Schnitt, 7 Tage</div><div class="card"><b>${int(bike)}</b>Radminuten diese Woche</div></div>
-  ${bilanz(p)}${monat(p)}
+  ${chalLine(p)}${bilanz(p)}${monat(p)}
   <section class="sec"><h2>Gewicht</h2>${w ? `<div class="seg">${[[30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']].map(([v, n]) => `<button data-a="range" data-v="${v}" aria-pressed="${range === v}">${n}</button>`).join('')}</div><p class="tip" id="wtip"></p><svg id="wchart" role="img" aria-label="Gewichtsverlauf"></svg><p class="mut">Punkte sind einzelne Tage, die Linie ist der Schnitt der letzten 7 Tage. Tagesschwankungen von ein bis zwei Kilo sind normal.</p>` : '<p class="card">Trage unter „Heute“ dein erstes Gewicht ein, dann erscheint hier deine Kurve.</p>'}</section>
   <div class="two sec"><section class="card"><h2 style="margin-bottom:10px">Schritte</h2>${cols('ct', 'steps', 'var(--coral)', p.steps, 'Schritte')}</section><section class="card"><h2 style="margin-bottom:10px">Fahrrad</h2>${cols('cb', 'bikeMin', 'var(--blue)', 30, 'Minuten')}</section></div>
   <div class="two sec"><section><h2 style="margin-bottom:10px">Training, 5 Wochen</h2><div class="cal">${WD.map(x => `<span>${x}</span>`).join('')}${[...Array(35)].map((_, i) => { const d = add(first, i), x = dayOf(d); return `<div class="${d > t ? 'fut' : ''}" title="${short(d)}: Morgen ${x.am?.done ? 'ja' : 'nein'}, Abend ${x.pm?.done ? 'ja' : 'nein'}">${day(d).getDate()}<s><u class="${x.am?.done ? 'a' : ''}"></u><u class="${x.pm?.done ? 'p' : ''}"></u></s></div>`; }).join('')}</div><p class="mut" style="margin-top:6px">Links der Morgen, rechts der Abend.</p></section>
@@ -642,6 +673,8 @@ const ACT = {
   body() { testStart(null, true); },
   swap(v, b) { flush(); const e = nextSwap(profile(), days(), cur, v, +b.dataset.i); put(cur, { swaps: { ...(dayOf(cur).swaps || {}), [v + b.dataset.i]: e.id } }); open[v] = true; draw(true); V.querySelector(`[data-a=swap][data-v=${v}][data-i="${b.dataset.i}"]`)?.focus({ preventScroll: true }); },
   start, mark(v) { flush(); const s = session(profile(), days(), cur, v); put(cur, { [v]: { done: true, at: new Date().toISOString(), focus: s.focus, ex: s.list.map(e => e.id), name: s.name, log: [...new Set(s.seg.filter(g => g.log && counts(g.e)).map(g => g.e.id + '|' + g.round))], ...(s.focus === 'comeback' ? { cb: true } : {}), ...(s.long ? { long: true } : {}), work: s.sets, fb: null } }); draw(true); toast('Eingetragen'); },
+  chal: chalEnd,
+  chalgo() { iclose(); ACT.tab('verlauf'); },
   undo(v) { flush(); put(cur, { [v]: null }); draw(true); toast('Eintrag zurückgenommen'); },
   sel(v, b) { sel = { d: v, part: b.dataset.p }; draw(true); $('selx').scrollIntoView({ block: 'nearest' }); },
   range(v) { range = +v; draw(true); },
