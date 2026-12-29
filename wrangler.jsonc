@@ -1,0 +1,9 @@
+{
+  // Versanddienst für die Erinnerungen von Halbzeit. Enthält keine Schlüssel, der Dienst erzeugt sie beim ersten Start selbst.
+  "name": "halbzeit",
+  "main": "dienst/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "WECKER", "class_name": "Wecker" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Wecker"] }]
+}

@@ -1,3 +1,6 @@
 *sicherung*.json
 *eintraege*.json
 .DS_Store
+node_modules
+.wrangler
+.dev.vars
