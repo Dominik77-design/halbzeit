@@ -114,14 +114,13 @@ function draw(force) {
   scrollTo(0, keep); watch(V);
   if (toSteps && $('steps')) { toSteps = false; $('steps').scrollIntoView({ block: 'center' }); $('steps').focus({ preventScroll: true }); }
 }
-function showSteps() { flush(); toSteps = true; tab = 'heute'; cur = today(); history.replaceState(null, '', '#heute'); draw(true); }
+function showSteps() { flush(); toSteps = true; tile = 'mv'; tab = 'heute'; cur = today(); history.replaceState(null, '', '#heute'); draw(true); }
 V.addEventListener('focusout', () => setTimeout(() => wait && draw(), 60));
 
 /* ---------- Heute ---------- */
 const lastKg = before => { const k = Object.keys(days()).filter(d => d < before && days()[d].kg > 0).sort().pop(); return k ? +days()[k].kg : null; };
 const moved = d => d.steps > 0 || d.bikeMin > 0 || d.bikeKm > 0 || d.walkMin > 0;
 const done4 = d => [d.kg > 0, !!d.am?.done, moved(d), !!d.pm?.done];
-const strip = d => ['Gewicht', 'Morgen', 'Bewegung', 'Abend'].map((n, i) => `<span class="${done4(d)[i] ? 'on' : ''}">${n}${done4(d)[i] ? ' ✓' : ''}</span>`).join('');
 const FB = { leicht: 'zu leicht', passt: 'genau richtig', hart: 'zu hart' };
 function kgNote(p) {
   const d = dayOf(cur), prev = lastKg(cur), out = [];
@@ -155,18 +154,50 @@ const IOS = `<p>Ein Kurzbefehl liest deine Schritte aus Apple Health und kopiert
 <p><b>Jeden Tag:</b> Kurzbefehl antippen, Halbzeit öffnen, hier ins Feld „Schritte“ tippen, „Einsetzen“ wählen. Der alte Wert wird ersetzt und sofort gespeichert.</p>
 <p>Am besten abends. Für einen vergangenen Tag blätterst du oben zurück und nutzt eine Kopie des Kurzbefehls mit „Startdatum ist gestern“.</p>
 <p class="mut">Die Namen der Aktionen können je nach iOS-Version leicht abweichen.</p>`;
-function vHeute(p) {
-  const d = dayOf(cur), t = today(), n = streak(since(p, days(), t), t), wk = programWeek(p, cur), before = t < p.start && cur === t;
-  return `<p class="brand">Halbzeit</p><div class="top"><button data-a="day" data-v="-1" aria-label="Vorheriger Tag">‹</button><div><h1>${cur === t ? 'Heute' : cur === add(t, -1) ? 'Gestern' : D(cur, { weekday: 'long' })}</h1><p class="mut">${D(cur, { weekday: 'long', day: 'numeric', month: 'long' })}. ${before ? `Dein Programm startet am ${D(p.start, { day: 'numeric', month: 'long' })}, loslegen kannst du schon jetzt.` : `Woche ${wk}${wk % 4 === 0 ? ', leichtere Woche' : ''}${n > 1 && !chalOn(p) ? `. Serie: ${n} Trainingstage` : ''}`}</p></div><button data-a="day" data-v="1" aria-label="Nächster Tag" ${cur >= t ? 'disabled' : ''}>›</button></div>
-  ${still()}<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div><div id="chal">${chalCard(p)}</div>${checkCard(p)}${cur === t && testDue() ? `<section class="tcard"><div><h2>Einstufungstest</h2><p>${testDue()}</p></div><button class="btn" data-a="test">Test starten</button></section>` : ''}${cur === t && !testDue() && lastTest() !== t && bodyDue() ? `<section class="tcard"><div><h2>Körper-Check</h2><p>${bodyDue()}</p></div><button class="btn" data-a="body">Check starten</button></section>` : ''}${countLine(p)}${roadLine(p)}${plankLine(p)}<div class="steps4" id="strip">${strip(d)}</div><div class="day">
-  <section class="card kg"><h2><label for="kg">Gewicht</label></h2><div class="kgrow"><button data-a="kg" data-v="-0.1" aria-label="100 Gramm weniger">−</button><div class="unit" style="flex:1"><input type="text" id="kg" inputmode="decimal" autocomplete="off" value="${d.kg > 0 ? num(d.kg) : ''}" placeholder="${lastKg(cur) ? num(lastKg(cur)) : '0,0'}"><span>kg</span></div><button data-a="kg" data-v="0.1" aria-label="100 Gramm mehr">+</button></div><p class="mut" id="kgn" style="margin-top:8px">${kgNote(p)}</p></section>
-  ${card(p, 'am')}
-  <section class="card mv"><h2>Bewegung</h2><div class="f3"><div class="w"><label class="t" for="steps">Schritte</label><input type="text" id="steps" inputmode="numeric" autocomplete="off" value="${d.steps > 0 ? int(d.steps) : ''}" placeholder="0"></div>
+/* Übersicht: oben der nächste Schritt, darunter Kacheln. Ein Tipp öffnet die ausführliche Karte (tile). */
+let tile = null, top0 = 0;
+const hm = () => new Date().getHours(), CARDS = { kg: kgCard, am: p => card(p, 'am') + coachCard(p), pm: p => card(p, 'pm') + coachCard(p), mv: mvCard, plank: plankCard, prot: protCard, kopf: kopfCard, chk: p => checkCard(p) + coachCard(p), chal: chalCard };
+const vHeute = p => tile && CARDS[tile] ? detail(p) || (tile = null, overview(p)) : overview(p);
+function detail(p) { const h = CARDS[tile](p); return h && `<div class="dtop"><button data-a="untile">‹ Übersicht</button><span class="mut">${cur === today() ? 'Heute' : D(cur, { weekday: 'short', day: 'numeric', month: 'long' })}</span></div>${tile === 'am' || tile === 'pm' ? still() : ''}<div class="one" data-k="${tile}" ${tile === 'chal' ? 'id="chal"' : ''}>${h}</div>`; }
+const coachCard = p => `<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div>`;
+function kgCard(p) { const d = dayOf(cur); return `<section class="card kg"><h2><label for="kg">Gewicht</label></h2><div class="kgrow"><button data-a="kg" data-v="-0.1" aria-label="100 Gramm weniger">−</button><div class="unit" style="flex:1"><input type="text" id="kg" inputmode="decimal" autocomplete="off" value="${d.kg > 0 ? num(d.kg) : ''}" placeholder="${lastKg(cur) ? num(lastKg(cur)) : '0,0'}"><span>kg</span></div><button data-a="kg" data-v="0.1" aria-label="100 Gramm mehr">+</button></div><p class="mut" id="kgn" style="margin-top:8px">${kgNote(p)}</p></section>`; }
+function mvCard(p) { const d = dayOf(cur); return `<section class="card mv"><h2>Bewegung</h2><div class="f3"><div class="w"><label class="t" for="steps">Schritte</label><input type="text" id="steps" inputmode="numeric" autocomplete="off" value="${d.steps > 0 ? int(d.steps) : ''}" placeholder="0"></div>
   <details class="w ios" data-d="ios" ${open.ios ? 'open' : ''}><summary>Schritte vom iPhone holen</summary>${IOS}</details>
   <div><label class="t" for="bikeMin">Fahrrad</label><div class="unit"><input type="text" id="bikeMin" inputmode="numeric" autocomplete="off" value="${d.bikeMin > 0 ? int(d.bikeMin) : ''}" placeholder="0"><span>Min.</span></div></div><div><label class="t" for="bikeKm">Strecke</label><div class="unit"><input type="text" id="bikeKm" inputmode="decimal" autocomplete="off" value="${d.bikeKm > 0 ? num(d.bikeKm) : ''}" placeholder="0"><span>km</span></div></div><div class="w"><label class="t" for="walkMin">Zügig gegangen, Atem etwas schneller</label><div class="unit"><input type="text" id="walkMin" inputmode="numeric" autocomplete="off" value="${d.walkMin > 0 ? int(d.walkMin) : ''}" placeholder="0"><span>Min.</span></div></div></div>
-  <div class="bar"><i id="mvb" style="width:${mvPct(p, d)}%"></i></div><p class="mut" id="mvn">${mvNote(p, d)}</p></section>
-  ${card(p, 'pm')}${plankCard(p)}${protCard(p)}${kopfCard(p)}</div>
-  <p class="mut" style="margin-top:14px">Tippe oben auf „Tag anpassen“, wenn du müde bist, Muskelkater hast oder leise trainieren willst. „Überrasch mich“ mischt die wechselnden Übungen neu, dein fester Kern bleibt.</p>`;
+  <div class="bar"><i id="mvb" style="width:${mvPct(p, d)}%"></i></div><p class="mut" id="mvn">${mvNote(p, d)}</p></section>`; }
+// Der nächste Schritt: erst das Pflichtprogramm, dann Plank.
+function nextStep(p) {
+  const d = dayOf(cur), t = today(), o = chalOpen(d), back = waiting(since(p, days(), cur), cur);
+  if (!(d.kg > 0)) return 'kg'; if (back && !trained(d)) return cur === t && hm() >= 14 ? 'pm' : 'am';
+  if (o.includes('Morgentraining')) return 'am'; if (o.includes('Abendtraining')) return 'pm';
+  const c = plank(p, days(), cur); return cur === t && !c.wait && !c.done && !c.fin && !(p.limits || '').includes('s') ? 'plank' : 'done';
+}
+function hero(p) {
+  const d = dayOf(cur), s = nextStep(p), t = cur === today();
+  if (s === 'kg') return `<section class="nxs nkg"><p>${t ? 'Als Nächstes' : 'Fehlt noch'}</p><h2><label for="kg0">Gewicht eintragen</label></h2><div class="kgrow"><button data-a="kg0" data-v="-0.1" aria-label="100 Gramm weniger">−</button><div class="unit" style="flex:1"><input type="text" id="kg0" inputmode="decimal" autocomplete="off" placeholder="${lastKg(cur) ? num(lastKg(cur)) : '0,0'}"><span>kg</span></div><button data-a="kg0" data-v="0.1" aria-label="100 Gramm mehr">+</button></div><p class="err" id="kg0n" role="alert"></p><button class="btn" data-a="kgsave">Eintragen</button></section>`;
+  if (s === 'done') { const c = challenge(p, days(), today()); return `<section class="nxs ndone"><p>${t ? 'Für heute' : 'Dieser Tag'}</p><h2>Alles geschafft ✓</h2><p>${t && c.run && !c.fin ? `Tag ${c.run} von ${c.need} steht. ` : ''}${t ? 'Jetzt ist Erholung dran.' : ''}</p></section>`; }
+  if (s === 'plank') { const c = plank(p, days(), cur); return `<section class="nxs npm"><div><p>Pflicht geschafft ✓</p><h2>Plank</h2><p>${plankName(c)}. ${plankMin(c)}.</p></div>${fig(EX[c.e])}<button class="btn" data-a="plank">${c.test ? 'Test starten' : 'Plank starten'}</button></section>`; }
+  const x = session(p, days(), cur, s), later = s === 'pm' && t && hm() < 15 && !!d.am?.done;
+  return `<section class="nxs n${s}"><div><p>${!t ? 'Fehlt noch' : later ? 'Heute Abend' : 'Als Nächstes'}, ${x.total / 60} Minuten</p><h2>${x.name.replace('Skill: ', '')}</h2>${x.surprise ? '<p class="tag">Überraschung</p>' : ''}${x.focus === 'comeback' ? '<p>Schön, dass du wieder da bist. Das reicht für heute.</p>' : d.easy ? '<p>Heute leichter</p>' : ''}</div>${fig(x.list[0] || EX.marsch)}<button class="btn" data-a="start" data-v="${s}">${s === 'am' ? 'Morgentraining' : 'Abendtraining'} starten</button><button class="txt" data-a="tile" data-v="${s}">Übungen und Optionen</button></section>`;
+}
+const kach = (k, n, b, s, ok, pct) => `<button class="tile ${ok ? 'ok' : ''}" data-a="tile" data-v="${k}"><span>${n}<i>${ok ? '✓' : ''}</i></span><b>${b}</b>${pct == null ? '' : `<u class="tb" aria-hidden="true"><u style="width:${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%"></u></u>`}<small>${s}</small></button>`;
+function overview(p) {
+  const d = dayOf(cur), t = today(), now = cur === t, c = challenge(p, days(), t), b = birthday(p, t), wk = programWeek(p, cur), chOn = !c.fin, u = q => { const x = d[q], s = session(p, days(), cur, q); return kach(q, q === 'am' ? 'Morgen' : 'Abend', (x?.done ? x.name || FOCUS[x.focus]?.name || s.name : s.name).replace('Skill: ', ''), x?.done ? 'erledigt' : isBack(d) ? 'freiwillig' : `${s.total / 60} Minuten`, !!x?.done); };
+  const pc = plank(p, days(), cur), plk = plankCard(p) && !(p.limits || '').includes('s'), gl = +d.glas || 0, gz = glasses(p, d), kh = p.kopf === false || !now ? null : kopfHeute(since(p, days(), cur), cur), kq = kh ? kh.due.length + (kh.recite ? 1 : 0) : 0, k = d.check || {};
+  const mvT = d.steps > 0 ? `${int(d.steps)} Schritte` : d.bikeMin > 0 ? `${int(d.bikeMin)} Min. Rad` : d.walkMin > 0 ? `${int(d.walkMin)} Min. Gehen` : d.bikeKm > 0 ? `${num(d.bikeKm)} km Rad` : 'Noch nichts';
+  const due = !now ? '' : testDue() ? ['test', 'Einstufungstest', 'Etwa 8 Minuten'] : lastTest() !== t && bodyDue() ? ['body', 'Körper-Check', 'Etwa 3 Minuten'] : '', pm0 = add(t.slice(0, 8) + '01', -1).slice(0, 7), bil = now && +t.slice(8) <= 5 && Object.keys(days()).some(x => x.startsWith(pm0) && trained(days()[x]));
+  return `<div class="top"><button data-a="day" data-v="-1" aria-label="Vorheriger Tag">‹</button><div><h1>${now ? 'Heute' : cur === add(t, -1) ? 'Gestern' : D(cur, { weekday: 'long' })}</h1><p class="mut">${D(cur, { weekday: now ? 'short' : undefined, day: 'numeric', month: 'long' })}${now && t < p.start ? `. Start am ${D(p.start, { day: 'numeric', month: 'long' })}` : now && b?.left && b.left <= 366 ? '' : `. Woche ${wk}`}${now && t >= p.start && b?.left && b.left <= 366 ? `. Noch ${int(b.left)} Tage bis ${b.age}` : ''}</p></div><button data-a="day" data-v="1" aria-label="Nächster Tag" ${cur >= t ? 'disabled' : ''}>›</button></div>
+  ${now && chOn ? `<button class="cbar" data-a="tile" data-v="chal"><span><b>${c.need} Tage am Stück</b><em>${c.wait ? `Start ${c.wait === 1 ? 'morgen' : 'am ' + LD(c.from)}` : c.late ? 'Gestern fehlt etwas' : `${c.run} von ${c.need}`}</em></span><span class="c21" aria-hidden="true">${[...Array(c.need)].map((_, i) => `<i class="${i < c.run ? 'on' : i === c.run && !c.wait && c.today.length ? 'nx' : ''}"></i>`).join('')}</span></button>` : now ? chalCard(p) : ''}
+  ${now && b && !b.left ? `<button class="due bday" data-a="tab" data-v="verlauf"><span><b>${b.age}. Alles Gute!</b><small>${b.age === 50 ? 'Halbzeit. ' : ''}Schau dir an, was du seit dem Start geschafft hast.</small></span><i>›</i></button>` : ''}${hero(p)}
+  ${due ? `<button class="due" data-a="${due[0]}"><span><b>Heute fällig: ${due[1]}</b><small>${due[2]}</small></span><i>›</i></button>` : ''}${bil ? `<button class="due" data-a="monat" data-v="${pm0}"><span><b>So lief dein ${MON(pm0)}</b><small>Monatsbilanz ansehen</small></span><i>›</i></button>` : ''}
+  <h3 class="th">${now ? 'Das zählt heute' : 'Das zählt'}</h3><div class="tiles3">${kach('kg', 'Gewicht', d.kg > 0 ? num(d.kg) + ' kg' : 'Offen', d.kg > 0 ? 'eingetragen' : lastKg(cur) ? `zuletzt ${num(lastKg(cur))}` : 'am Morgen', d.kg > 0)}${u('am')}${u('pm')}</div>
+  <h3 class="th">Freiwillig</h3><div class="tiles2">
+  ${plk && pc.wait ? kach('plank', 'Plank', 'Start am ' + short(p.start), `${pc.n} Tage`, false) : plk ? kach('plank', 'Plank', pc.done ? 'Geschafft' : pc.test ? 'Test' : `${pc.sets.length} × ${pc.sets[0]} s`, `Tag ${pc.i} von ${pc.n}`, pc.done, pc.count / pc.n) : ''}
+  ${kach('mv', 'Bewegung', mvT, mvPct(p, d) >= 100 ? 'Tagesziel geschafft' : `Ziel ${int(p.steps)} Schritte`, mvPct(p, d) >= 100, mvPct(p, d) / 100)}
+  ${p.tag === false ? '' : kach('prot', 'Essen und Trinken', `${gl} von ${gz} Gläsern`, [d.prot ? 'Eiweiß ✓' : 'Eiweiß offen', d.frei && 'kein Alkohol ✓'].filter(Boolean).join(', '), gl >= gz && !!d.prot, gl / gz)}
+  ${kh && kopfCard(p) ? kach('kopf', 'Kopf-Minuten', kq ? `${kq} ${kq === 1 ? 'Wiederholung' : 'Wiederholungen'}` : kh.open ? kh.poem ? 'Neues Gedicht' : 'Neues lernen' : 'Gelernt', kh.pop && kh.open ? kh.pop.t : kh.open ? 'am Abend' : 'für heute fertig', !kh.open && !kq) : ''}
+  ${p.tag === false ? kach('chk', 'Tag anpassen', d.easy ? 'Heute leichter' : 'Müde oder Muskelkater?', 'Training ändern', false) : kach('chk', 'Schlaf und Energie', k.s ? `${SL[k.s]} Std.` : 'Wie geht es dir?', k.e ? `Energie: ${EN[k.e]}` : 'Training anpassen', !!(k.s && k.e))}
+  </div>`;
 }
 /* ---------- Start-Challenge ---------- */
 const CHW = [['Ankommen', 'Trainiere möglichst immer zur gleichen Zeit und leg die Hanteln am Abend vorher bereit.'], ['Dranbleiben', 'Häng das Training an etwas, das du ohnehin tust, zum Beispiel ans Zähneputzen.'], ['Dein Rhythmus', 'Überleg dir jetzt, welche Zeiten nach der Challenge bleiben sollen.']];
@@ -216,7 +247,6 @@ function plankCard(p) {
   return `<section class="card plk" id="plk">${head}<p><b>Tag ${c.i}. ${plankName(c)}</b><br>${plankMin(c)}. ${c.test ? c.old ? `Zuletzt ${mmss(c.old)}.` : 'Danach passen die Zeiten genau zu dir.' : c.light ? 'Heute leichter, damit sich dein Rumpf erholt.' : 'Am besten direkt nach dem Abendtraining, dann bist du warm.'}</p><button class="btn" data-a="plank">${c.test ? 'Test starten' : 'Plank starten'}</button><button class="txt" data-a="plankmark">${c.test ? 'Zeit selbst eintragen' : 'Schon gemacht'}</button>${how}</section>`;
 }
 const plankGain = c => { const a = c.tests[0]?.s, b = Math.max(0, ...c.tests.slice(1).map(x => x.s)); return a && b > a ? `Von ${mmss(a)} auf ${mmss(b)}.` : `${c.n} Plank-Tage, dein Bestwert sind ${mmss(Math.max(a || 0, b))}.`; };
-const plankLine = p => { if (cur !== today()) return ''; const c = plank(p, days(), cur); return c.wait || c.fin || c.done || (p.limits || '').includes('s') ? '' : `<button class="rline" data-a="plankgo"><span>Plank, Tag ${c.i} von ${c.n}</span><b>${c.test ? 'Test' : c.side ? `Seitstütz, 2 × ${c.sets[0]} s` : `${c.sets.length} × ${c.sets[0]} s`}</b></button>`; };
 function plankOpen(manual) {
   flush(); try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { }
   const p = profile(), c = plank(p, days(), cur); if (c.done || c.wait) return;
@@ -248,7 +278,7 @@ function plankStop(v) {
   plankSave(c, pk.got, pk.d); plankPhase('end');
 }
 function plankValue() { const n = parseInt0($('pval').value); if (!(n >= 1 && n <= 600)) { $('perr').textContent = 'Bitte eine Zahl zwischen 1 und 600 eintragen.'; return; } pk.got = [Math.round(n)]; plankSave(pk.c, pk.got, pk.d); plankClose(); toast('Test gespeichert'); }
-function plankClose() { clearInterval(pt); awake(false); pk = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
+function plankClose() { tile = null; clearInterval(pt); awake(false); pk = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
 function plankEnd() {
   const c = plank(profile(), days(), today()); flush(); back = null; resume = false; const top = Math.max(1, ...c.tests.map(x => x.s));
   $('info').innerHTML = `<div class="sheet mb"><div class="ptop"><h1>Plank-Challenge</h1><button data-a="iclose">Fertig</button></div><p>${c.fin ? plankGain(c) : `${c.count} von ${c.n} Plank-Tagen geschafft.`}</p><h2>Deine Tests</h2><div class="bl">${c.tests.map(x => `<div class="lv plv"><span>${short(x.d)}</span><div class="bar"><i style="width:${x.s / top * 100}%"></i></div><span>${int(x.s)} s</span></div>`).join('')}</div><dl><div><dt>Insgesamt gehalten</dt><dd>${mmss(c.total)}</dd></div></dl>${c.fin ? '<h2>So geht es weiter</h2><p>Länger als zwei Minuten am Stück musst du nicht halten. Mehr bringt dir jetzt eine schwerere Variante, zum Beispiel der Stütz mit Schultertippen oder der L-Sit unter „Skills“.</p>' : ''}</div>`;
@@ -285,14 +315,6 @@ function protCard(p) {
 }
 /* ---------- Countdown, Etappen, Monatsbilanz ---------- */
 const MON = ym => D(ym + '-01', { month: 'long' });
-function countLine(p) {
-  if (cur !== today()) return '';
-  const t = today(), s = stages(p, t), pm = add(t.slice(0, 8) + '01', -1).slice(0, 7), bil = +t.slice(8) <= 5 && Object.keys(days()).some(d => d.startsWith(pm) && trained(days()[d]));
-  const b = bil ? `<button class="rline" data-a="monat" data-v="${pm}"><span>Monatsbilanz</span><b>So lief dein ${MON(pm)}</b></button>` : '';
-  if (!s) return b;
-  if (!s.left) return `<section class="tcard"><div><h2>${s.age}. Alles Gute!</h2><p>${s.age === 50 ? 'Halbzeit. ' : ''}Schau dir an, was du seit dem Start geschafft hast.</p></div><button class="btn" data-a="tab" data-v="verlauf">Ansehen</button></section>${b}`;
-  return `${b}<button class="rline" data-a="tab" data-v="verlauf"><span>Noch ${int(s.left)} ${s.left === 1 ? 'Tag' : 'Tage'} bis ${s.age}</span><b>${s.list.length > 1 ? `Etappe ${s.now + 1} von ${s.list.length}` : 'Dein Ziel'}</b></button>`;
-}
 function countdown(p) {
   const t = today(), s = stages(p, t), L = x => D(x, { day: 'numeric', month: 'long' });
   if (!s) return '<section class="cd"><h2>Countdown</h2><p>Trag im Profil deinen Geburtstag ein, dann bekommst du bis dahin Etappen mit Zielen.</p><button class="btn" data-a="tab" data-v="profil">Zum Profil</button></section>';
@@ -334,7 +356,7 @@ function saveField(id, date) {
   if (bad) { n.textContent = msg; return; }
   const val = v === null || (id !== 'kg' && v === 0) ? null : Math.round(v * 10) / 10;
   if ((dayOf(date)[id] ?? null) !== val) put(date, { [id]: val });
-  $('kgn').textContent = kgNote(p); $('mvn').textContent = mvNote(p, dayOf(date)); $('mvb').style.width = mvPct(p, dayOf(date)) + '%'; $('strip').innerHTML = strip(dayOf(date)); $('chal').innerHTML = chalCard(p);
+  if ($('kgn')) $('kgn').textContent = kgNote(p); if ($('mvn')) { $('mvn').textContent = mvNote(p, dayOf(date)); $('mvb').style.width = mvPct(p, dayOf(date)) + '%'; }
 }
 V.addEventListener('input', e => { const i = e.target.id; if (LIM[i]) { clearTimeout(deb[i]); const d = cur; deb[i] = setTimeout(() => saveField(i, d), 900); } if (e.target.form?.id === 'pf') form = read(); });
 V.addEventListener('change', e => { if (LIM[e.target.id]) saveField(e.target.id, cur); });
@@ -427,7 +449,6 @@ function road(p) {
   return `<section class="road"><h2>Klimmzug-Fahrplan</h2><div class="now">${fig(EX[r.id])}<div><b>Nächster Schritt: ${goalText(r.id, r.goal)}</b><p>${EX[r.id].name}. ${r.best ? `Dein Bestwert: ${int(r.best)} ${unit(r.id).replace('.', '')}.` : 'Noch kein Wert.'}</p><div class="bar"><i style="width:${Math.min(100, r.best / r.goal * 100)}%"></i></div></div></div><p>${roadText(p, r)}</p>
   <ol>${st.map(([e, n], i) => `<li class="${i < r.s ? 'd' : i === r.s ? 'c' : ''}"><b>${EX[e].name}</b><small>${goalText(e, n)}${i < r.s ? when(i) ? `, geschafft am ${short(when(i))}` : ', übersprungen' : i === r.s ? ', hier bist du' : ''}</small></li>`).join('')}</ol>${r.state === 'est' ? '<p class="mut">Die Schätzung nutzt nur deine Einträge der letzten acht Wochen. Fortschritt verläuft selten gleichmäßig.</p>' : ''}</section>`;
 }
-const roadLine = p => { if (cur !== today() || !usable(p, 'pull')) return ''; const r = roadmap(p, days(), 'pull', today()); return r.done ? '' : `<button class="rline" data-a="tab" data-v="skills"><span>Klimmzug, Stufe ${r.s + 1} von 6</span><b>${EX[r.id].name}: ${int(r.best)} von ${int(r.goal)} ${unit(r.id)}</b></button>`; };
 function vSkills(p) {
   const b = bests(days()), foc = skillsOf(p), ks = Object.keys(PATHS).sort((x, y) => (foc.includes(y) - foc.includes(x)));
   return `<h1>Skills</h1><p class="mut" style="margin:6px 0 16px;max-width:66ch">Bis zu zwei Pfade stehen im Fokus. Skill-Abende sind Dienstag und Samstag${care(p) ? ', Zug- und Bein-Skills immer am Samstag' : ''}. ${care(p) ? 'Erreichst du das Ziel an zwei verschiedenen Tagen, geht es in die nächste Stufe. So kommen Sehnen und Gelenke mit.' : 'Erreichst du das Ziel in einem Satz, geht es in die nächste Stufe.'}</p>${road(p)}<div class="skills">${ks.map(k => {
@@ -682,7 +703,7 @@ function edit(part) {
   $('player').hidden = false; document.body.style.overflow = 'hidden'; paint();
 }
 function readRows() { document.querySelectorAll('[data-r]').forEach(e => { const n = parseInt0(e.value); pl.rows[+e.dataset.r].n = n > 0 && n <= 600 ? Math.round(n) : 0; }); document.querySelectorAll('[data-k]').forEach(e => { const n = parse(e.value); pl.kg[e.dataset.k] = n > 0 && n <= 100 ? Math.round(n * 10) / 10 : 0; }); }
-function close() { clearInterval(timer); awake(false); pl = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
+function close() { tile = null; clearInterval(timer); awake(false); pl = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
 function pause(on) { pl.run = !on; pl.last = performance.now(); awake(!on); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { flush(); if (pl && pl.run) { pause(true); if (!pl.ask) paint(); } if (pk?.ph === 'hold') plankStop(); else if (pk?.ph === 'pre') plankPhase('ready'); }
@@ -709,8 +730,12 @@ function iclose() {
 }
 /* ---------- Bedienung ---------- */
 const ACT = {
-  tab(v) { flush(); form = null; tab = v; if (v === 'heute') cur = today(); history.replaceState(null, '', '#' + v); draw(true); scrollTo(0, 0); },
-  day(v) { flush(); const n = add(cur, +v); if (n <= today()) cur = n; draw(true); },
+  tile(v) { flush(); top0 = scrollY; tile = v; if (v === 'chk') open.chk = true; draw(true); scrollTo(0, 0); $('view').querySelector('[data-a=untile]')?.focus({ preventScroll: true }); },
+  untile() { flush(); const v = tile; tile = null; draw(true); scrollTo(0, top0); V.querySelector(`.tile[data-v=${v}],.cbar[data-v=${v}]`)?.focus({ preventScroll: true }); },
+  kg0(v) { const e = $('kg0'), b = parse(e.value) ?? lastKg(cur); if (b >= 30 && b <= 300) e.value = num(e.value.trim() ? clamp(b + +v, 30, 300) : b + +v); else e.focus(); },
+  kgsave() { const n = parse($('kg0').value); if (!(n >= 30 && n <= 300)) { $('kg0n').textContent = n === null ? 'Bitte trag dein Gewicht ein.' : LIM.kg[2]; $('kg0').focus(); return; } put(cur, { kg: Math.round(n * 10) / 10 }); document.activeElement?.blur(); draw(true); toast('Gewicht eingetragen'); },
+  tab(v) { flush(); tile = null; form = null; tab = v; if (v === 'heute') cur = today(); history.replaceState(null, '', '#' + v); draw(true); scrollTo(0, 0); },
+  day(v) { flush(); tile = null; const n = add(cur, +v); if (n <= today()) cur = n; draw(true); },
   goto(v) { tab = 'heute'; cur = v; history.replaceState(null, '', '#heute'); draw(true); scrollTo(0, 0); },
   kg(v) { const typed = parse($('kg').value), b = typed ?? lastKg(cur); if (!(b >= 30 && b <= 300)) { $('kg').focus(); return; } $('kg').value = num(typed === null ? b : clamp(b + +v, 30, 300)); saveField('kg', cur); },
   adapt() { flush(); back = null; resume = false; const d = dayOf(cur); $('info').innerHTML = `<div class="sheet"><div class="ptop"><h1>Tag anpassen</h1><button data-a="iclose">Fertig</button></div><p>Gilt nur für diesen Tag. Übungen und Belastung werden sofort neu gewählt.</p><div class="opts">${AD.map(([k, n]) => `<button data-a="ad" data-v="${k}" aria-pressed="${adOn(d, k)}">${n}</button>`).join('')}</div></div>`; $('info').hidden = false; V.inert = true; document.body.style.overflow = 'hidden'; $('info').querySelector('button').focus(); },
@@ -728,11 +753,10 @@ const ACT = {
   monat(v) { flush(); mon = v; const away = tab !== 'verlauf'; if (away) { tab = 'verlauf'; history.replaceState(null, '', '#verlauf'); } draw(true); if (away) $('mb')?.scrollIntoView({ block: 'start' }); },
   body() { testStart(null, true); },
   swap(v, b) { flush(); const e = nextSwap(profile(), days(), cur, v, +b.dataset.i); put(cur, { swaps: { ...(dayOf(cur).swaps || {}), [v + b.dataset.i]: e.id } }); open[v] = true; draw(true); V.querySelector(`[data-a=swap][data-v=${v}][data-i="${b.dataset.i}"]`)?.focus({ preventScroll: true }); },
-  start, mark(v) { flush(); const s = session(profile(), days(), cur, v); put(cur, { [v]: { done: true, at: new Date().toISOString(), focus: s.focus, ex: s.list.map(e => e.id), name: s.name, log: [...new Set(s.seg.filter(g => g.log && counts(g.e)).map(g => g.e.id + '|' + g.round))], ...(s.focus === 'comeback' ? { cb: true } : {}), ...(s.long ? { long: true } : {}), work: s.sets, fb: null } }); draw(true); toast('Eingetragen'); },
+  start, mark(v) { flush(); tile = null; const s = session(profile(), days(), cur, v); put(cur, { [v]: { done: true, at: new Date().toISOString(), focus: s.focus, ex: s.list.map(e => e.id), name: s.name, log: [...new Set(s.seg.filter(g => g.log && counts(g.e)).map(g => g.e.id + '|' + g.round))], ...(s.focus === 'comeback' ? { cb: true } : {}), ...(s.long ? { long: true } : {}), work: s.sets, fb: null } }); draw(true); toast('Eingetragen'); },
   chal: chalEnd,
   chalgo() { iclose(); ACT.tab('verlauf'); },
   plank: plankOpen, plankmark() { plankOpen(true); }, plankrun() { plankPhase('pre'); }, plankback() { plankPhase('ready'); }, plankstop: plankStop, plankskip() { plankPhase('pre'); }, planksave: plankValue, plankquit: plankClose, plankend: plankEnd,
-  plankgo() { $('plk')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); $('plk')?.querySelector('.btn')?.focus({ preventScroll: true }); },
   plankundo() { flush(); put(cur, { plank: null }); draw(true); toast('Eintrag zurückgenommen'); },
   undo(v) { flush(); put(cur, { [v]: null }); draw(true); toast('Eintrag zurückgenommen'); },
   sel(v, b) { sel = { d: v, part: b.dataset.p }; draw(true); $('selx').scrollIntoView({ block: 'nearest' }); },
