@@ -25,7 +25,7 @@ const ICON = { heute: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', plan: 'M4 6h16v14H4zM4 10h
 const LVN = ['', 'Einstieg', 'Leicht', 'Mittel', 'Stark', 'Profi'];
 
 /* ---------- Speicher: server = bestätigter Stand, patch = eigene, noch nicht bestätigte Felder ---------- */
-const KEY = 'fit1010', DAYF = ['kg', 'steps', 'bikeMin', 'bikeKm', 'am', 'pm', 'easy', 'swaps', 'mix', 'walkMin', 'long', 'kopf', 'check', 'auto', 'prot', 'body', 'glas', 'frei'];
+const KEY = 'fit1010', DAYF = ['kg', 'steps', 'bikeMin', 'bikeKm', 'am', 'pm', 'easy', 'swaps', 'mix', 'walkMin', 'long', 'kopf', 'check', 'auto', 'prot', 'body', 'glas', 'frei', 'plank'];
 let server = { profile: null, days: {} }, patch = {}, store = null, ready = { p: false, d: false }, mode = 'load', busy = {}, tries = {};
 try { const c = JSON.parse(localStorage.getItem(KEY)); if (c) { server = c.server; patch = c.patch || {}; } } catch { }
 try { POPDB = JSON.parse(localStorage.getItem(KEY + 'pop')) || {}; } catch { }
@@ -102,7 +102,7 @@ function draw(force) {
   wait = false;
   const p = profile();
   if (!p && mode === 'load' && !ready.p) return;
-  if (pl || ts) return;
+  if (pl || ts || pk) return;
   // Ein offenes Formular bleibt stehen, damit ein eintreffender Speicherstand keine Auswahl verwirft.
   if (!force && $('pf') && (p ? tab === 'profil' && !!$('pf').dataset.p : true)) return;
   $('nav').hidden = !p;
@@ -158,14 +158,14 @@ const IOS = `<p>Ein Kurzbefehl liest deine Schritte aus Apple Health und kopiert
 function vHeute(p) {
   const d = dayOf(cur), t = today(), n = streak(since(p, days(), t), t), wk = programWeek(p, cur), before = t < p.start && cur === t;
   return `<p class="brand">Halbzeit</p><div class="top"><button data-a="day" data-v="-1" aria-label="Vorheriger Tag">‹</button><div><h1>${cur === t ? 'Heute' : cur === add(t, -1) ? 'Gestern' : D(cur, { weekday: 'long' })}</h1><p class="mut">${D(cur, { weekday: 'long', day: 'numeric', month: 'long' })}. ${before ? `Dein Programm startet am ${D(p.start, { day: 'numeric', month: 'long' })}, loslegen kannst du schon jetzt.` : `Woche ${wk}${wk % 4 === 0 ? ', leichtere Woche' : ''}${n > 1 && !chalOn(p) ? `. Serie: ${n} Trainingstage` : ''}`}</p></div><button data-a="day" data-v="1" aria-label="Nächster Tag" ${cur >= t ? 'disabled' : ''}>›</button></div>
-  ${still()}<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div><div id="chal">${chalCard(p)}</div>${checkCard(p)}${cur === t && testDue() ? `<section class="tcard"><div><h2>Einstufungstest</h2><p>${testDue()}</p></div><button class="btn" data-a="test">Test starten</button></section>` : ''}${cur === t && !testDue() && lastTest() !== t && bodyDue() ? `<section class="tcard"><div><h2>Körper-Check</h2><p>${bodyDue()}</p></div><button class="btn" data-a="body">Check starten</button></section>` : ''}${countLine(p)}${roadLine(p)}<div class="steps4" id="strip">${strip(d)}</div><div class="day">
+  ${still()}<div class="coach"><p>${coach(p)}</p><button data-a="adapt">Tag anpassen</button></div><div id="chal">${chalCard(p)}</div>${checkCard(p)}${cur === t && testDue() ? `<section class="tcard"><div><h2>Einstufungstest</h2><p>${testDue()}</p></div><button class="btn" data-a="test">Test starten</button></section>` : ''}${cur === t && !testDue() && lastTest() !== t && bodyDue() ? `<section class="tcard"><div><h2>Körper-Check</h2><p>${bodyDue()}</p></div><button class="btn" data-a="body">Check starten</button></section>` : ''}${countLine(p)}${roadLine(p)}${plankLine(p)}<div class="steps4" id="strip">${strip(d)}</div><div class="day">
   <section class="card kg"><h2><label for="kg">Gewicht</label></h2><div class="kgrow"><button data-a="kg" data-v="-0.1" aria-label="100 Gramm weniger">−</button><div class="unit" style="flex:1"><input type="text" id="kg" inputmode="decimal" autocomplete="off" value="${d.kg > 0 ? num(d.kg) : ''}" placeholder="${lastKg(cur) ? num(lastKg(cur)) : '0,0'}"><span>kg</span></div><button data-a="kg" data-v="0.1" aria-label="100 Gramm mehr">+</button></div><p class="mut" id="kgn" style="margin-top:8px">${kgNote(p)}</p></section>
   ${card(p, 'am')}
   <section class="card mv"><h2>Bewegung</h2><div class="f3"><div class="w"><label class="t" for="steps">Schritte</label><input type="text" id="steps" inputmode="numeric" autocomplete="off" value="${d.steps > 0 ? int(d.steps) : ''}" placeholder="0"></div>
   <details class="w ios" data-d="ios" ${open.ios ? 'open' : ''}><summary>Schritte vom iPhone holen</summary>${IOS}</details>
   <div><label class="t" for="bikeMin">Fahrrad</label><div class="unit"><input type="text" id="bikeMin" inputmode="numeric" autocomplete="off" value="${d.bikeMin > 0 ? int(d.bikeMin) : ''}" placeholder="0"><span>Min.</span></div></div><div><label class="t" for="bikeKm">Strecke</label><div class="unit"><input type="text" id="bikeKm" inputmode="decimal" autocomplete="off" value="${d.bikeKm > 0 ? num(d.bikeKm) : ''}" placeholder="0"><span>km</span></div></div><div class="w"><label class="t" for="walkMin">Zügig gegangen, Atem etwas schneller</label><div class="unit"><input type="text" id="walkMin" inputmode="numeric" autocomplete="off" value="${d.walkMin > 0 ? int(d.walkMin) : ''}" placeholder="0"><span>Min.</span></div></div></div>
   <div class="bar"><i id="mvb" style="width:${mvPct(p, d)}%"></i></div><p class="mut" id="mvn">${mvNote(p, d)}</p></section>
-  ${card(p, 'pm')}${protCard(p)}${kopfCard(p)}</div>
+  ${card(p, 'pm')}${plankCard(p)}${protCard(p)}${kopfCard(p)}</div>
   <p class="mut" style="margin-top:14px">Tippe oben auf „Tag anpassen“, wenn du müde bist, Muskelkater hast oder leise trainieren willst. „Überrasch mich“ mischt die wechselnden Übungen neu, dein fester Kern bleibt.</p>`;
 }
 /* ---------- Start-Challenge ---------- */
@@ -199,6 +199,62 @@ function chalEnd() {
   $('info').hidden = false; $('info').scrollTop = 0; V.inert = true; document.body.style.overflow = 'hidden'; $('info').querySelector('button').focus();
 }
 const chalLine = p => { const c = challenge(p, days(), today()); return c.fin ? `<button class="rline" data-a="chal"><span>Challenge geschafft</span><b>${c.need} Tage am Stück, ${short(c.a)} bis ${short(c.fin)}</b></button>` : ''; };
+/* ---------- Plank-Challenge ---------- */
+let pk = null, pt = 0;
+const plankName = c => c.test ? c.old ? 'Test: So lange wie möglich' : 'Starttest: So lange wie möglich' : c.side ? `${EX[c.e].name}, je Seite ${c.sets[0]} Sekunden` : `${c.sets.length} × ${c.sets[0]} Sekunden`;
+const plankMin = c => c.test ? 'Etwa 3 Minuten' : `Etwa ${Math.max(2, Math.ceil((c.sets.reduce((a, b) => a + b, 0) + (c.sets.length - 1) * (c.side ? 10 : PLANK.rest) + 10) / 60))} Minuten`;
+const mmss = s => s < 60 ? `${s} Sekunden` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} Minuten`;
+function plankCard(p) {
+  const c = plank(p, days(), cur), x = dayOf(cur).plank, over = c.fin && !c.done;
+  if (over && (cur < c.fin || diff(c.fin, today()) > 7) || c.wait && cur !== today()) return '';
+  const head = `<header><h2>Plank-Challenge</h2><b>${Math.min(c.count, c.n)} von ${c.n}</b></header><div class="c21 c30" role="img" aria-label="${Math.min(c.count, c.n)} von ${c.n} Plank-Tagen geschafft">${[...Array(c.n)].map((_, i) => `<i class="${i < c.count ? 'on' : i === c.count && !c.wait && !c.done ? 'nx' : ''}"></i>`).join('')}</div>`;
+  if (c.fin && (over || cur === c.fin)) return `<section class="card plk" id="plk">${head}<p><b>Geschafft!</b> ${plankGain(c)}</p><button class="btn" data-a="plankend">Auswertung ansehen</button></section>`;
+  const left = c.n - c.count, how = `<details data-d="plk" ${open.plk ? 'open' : ''}><summary>So läuft die Challenge</summary><p>Am ersten Tag misst du, wie lange du sauber hältst. Daraus rechnet die App deine Sätze für die nächsten Tage. Alle zehn Tage testest du neu, dazwischen gibt es leichte Tage, manchmal mit Seitstütz.</p><p>Lässt du einen Tag aus, geht es beim nächsten Mal einfach weiter. Die Challenge „21 Tage am Stück“ zählt getrennt.</p><p>Atme ruhig weiter und press nicht. Setz ab, wenn die Hüfte durchhängt oder es im unteren Rücken zieht. Hast du hohen Blutdruck oder Herzprobleme, klär lange Halteübungen vorher ärztlich ab.</p><button class="txt" data-a="info" data-v="${c.done && EX[x.e] ? x.e : c.e}">So geht’s</button></details>`;
+  if (c.wait) return `<section class="card plk" id="plk">${head}<p>Start ${c.wait === 1 ? 'morgen' : `am ${LD(p.start)}`} mit einem kurzen Test. ${c.n} Plank-Tage, frühestens fertig am ${LD(add(p.start, c.n - 1))}.</p>${how}</section>`;
+  if ((p.limits || '').includes('s')) return `<section class="card plk" id="plk">${head}<p>Pausiert, weil du im Profil die Schultern schonst.</p></section>`;
+  if (c.done) return `<section class="card plk" id="plk">${head}<p><b>Tag ${c.i} geschafft ✓</b> ${x.t ? `Du hast ${mmss(x.s[0])} gehalten.` : `${x.s.map(int).join(' + ')} Sekunden${x.e !== 'plank' && EX[x.e] ? ` ${EX[x.e].name}` : ''}.`} Noch ${left} ${left === 1 ? 'Tag' : 'Tage'}.</p><button class="txt" data-a="plankundo">Eintrag zurücknehmen</button>${how}</section>`;
+  return `<section class="card plk" id="plk">${head}<p><b>Tag ${c.i}. ${plankName(c)}</b><br>${plankMin(c)}. ${c.test ? c.old ? `Zuletzt ${mmss(c.old)}.` : 'Danach passen die Zeiten genau zu dir.' : c.light ? 'Heute leichter, damit sich dein Rumpf erholt.' : 'Am besten direkt nach dem Abendtraining, dann bist du warm.'}</p><button class="btn" data-a="plank">${c.test ? 'Test starten' : 'Plank starten'}</button><button class="txt" data-a="plankmark">${c.test ? 'Zeit selbst eintragen' : 'Schon gemacht'}</button>${how}</section>`;
+}
+const plankGain = c => { const a = c.tests[0]?.s, b = Math.max(0, ...c.tests.slice(1).map(x => x.s)); return a && b > a ? `Von ${mmss(a)} auf ${mmss(b)}.` : `${c.n} Plank-Tage, dein Bestwert sind ${mmss(Math.max(a || 0, b))}.`; };
+const plankLine = p => { if (cur !== today()) return ''; const c = plank(p, days(), cur); return c.wait || c.fin || c.done || (p.limits || '').includes('s') ? '' : `<button class="rline" data-a="plankgo"><span>Plank, Tag ${c.i} von ${c.n}</span><b>${c.test ? 'Test' : c.side ? `Seitstütz, 2 × ${c.sets[0]} s` : `${c.sets.length} × ${c.sets[0]} s`}</b></button>`; };
+function plankOpen(manual) {
+  flush(); try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { }
+  const p = profile(), c = plank(p, days(), cur); if (c.done || c.wait) return;
+  if (manual === true && !c.test) { plankSave(c, c.sets, cur); draw(true); return toast('Eingetragen'); }
+  pk = { c, d: cur, i: 0, got: [], ph: manual === true ? 'val' : 'ready', t0: 0 }; $('player').hidden = false; document.body.style.overflow = 'hidden'; plankPaint();
+}
+const plankSave = (c, s, d) => put(d, { plank: { s, g: c.test ? null : c.sets[0], e: c.e, t: c.test } });
+function plankPaint() {
+  const { c, i, ph } = pk, P = $('player'), n = c.sets.length, side = c.side ? i ? 'Zweite Seite' : 'Erste Seite' : `Satz ${i + 1} von ${n}`; P.className = 'pm-c test';
+  if (ph === 'val') P.innerHTML = `<div class="fin"><h1>Deine Zeit</h1><p>${pk.got.length ? 'Stimmt die Zeit? Zieh ab, was du zum Tippen gebraucht hast.' : 'Wie lange hast du sauber gehalten?'}</p><label class="tin" for="pval"><span>Sekunden</span><input type="text" inputmode="numeric" id="pval" autocomplete="off" value="${pk.got[0] || ''}"></label><p class="err" id="perr" role="alert"></p><button class="big main" data-a="planksave">Speichern</button><button class="big" data-a="plankquit">Verwerfen</button></div>`;
+  else if (ph === 'end') P.innerHTML = `<div class="fin"><h1>Plank geschafft</h1><p>${pk.got.map(int).join(' + ')} Sekunden, zusammen ${mmss(pk.got.reduce((a, b) => a + b, 0))}.</p><p>${pk.got.some(x => x < c.sets[0] * .8) ? 'Das war schwer. Die nächsten Tage werden etwas kürzer.' : `Tag ${c.i} von ${c.n} ist drin.`}</p><button class="big main" data-a="plankquit">Fertig</button></div>`;
+  else P.innerHTML = `<div class="ptop"><button data-a="plankquit">Abbrechen</button><b style="white-space:nowrap">${c.test ? 'Test' : side}</b><button data-a="sound" aria-pressed="${sound}">${sound ? 'Ton an' : 'Ton aus'}</button></div>${still()}${fig(EX[c.e])}<div class="ptxt"><h1>${ph === 'rest' ? c.side ? 'Seite wechseln' : 'Pause' : EX[c.e].name}</h1><p id="psay" role="status">${ph === 'ready' ? c.test ? 'Halte, solange die Linie sauber bleibt. Leg das Handy so hin, dass du es siehst.' : EX[c.e].cue.replace(' Nach der Hälfte: Seite wechseln.', '') : ph === 'rest' ? `Gleich noch einmal ${c.sets[0]} Sekunden.` : ph === 'pre' ? 'Geh in Position.' : 'Ruhig weiteratmen.'}</p></div><div class="clock ${ph === 'pre' || ph === 'rest' ? 'pre' : ''}" id="pclock">${ph === 'ready' ? c.test ? 0 : c.sets[i] : ''}</div><button class="big main" data-a="${ph === 'ready' ? 'plankrun' : ph === 'hold' ? 'plankstop' : ph === 'rest' ? 'plankskip' : 'plankback'}">${ph === 'ready' ? 'Los' : ph === 'hold' ? 'Absetzen' : ph === 'rest' ? 'Pause überspringen' : 'Zurück'}</button>`;
+  watch(P); if (ph === 'val' || ph === 'end') P.querySelector('input,button').focus(); else plankTick(true);
+}
+function plankPhase(ph) { pk.ph = ph; pk.t0 = performance.now(); pk.was = null; clearInterval(pt); if (ph === 'ready' || ph === 'val' || ph === 'end') awake(false); else { if (ph === 'pre') awake(true); pt = setInterval(plankTick, 100); } plankPaint(); }
+function plankTick(first) {
+  if (!pk || !['pre', 'hold', 'rest'].includes(pk.ph)) return;
+  const { c, i, ph } = pk, x = (performance.now() - pk.t0) / 1000, len = ph === 'pre' ? 5 : ph === 'rest' ? c.side ? 10 : PLANK.rest : c.sets[i], up = ph === 'hold' && c.test, n = up ? Math.floor(x) : Math.max(0, Math.ceil(len - x)), e = $('pclock');
+  if (e && n !== pk.was) { e.textContent = n; if (first !== true && !up && n <= 3 && n > 0) beep(660); if (ph === 'hold' && !up && len >= 20 && n === Math.floor(len / 2)) { $('psay').textContent = 'Halbzeit!'; beep(880, .2); } if (up && n && n % 30 === 0) { $('psay').textContent = `${n} Sekunden. Linie prüfen, weiteratmen.`; beep(880, .2); } pk.was = n; }
+  if (x < len) return;
+  beep(990, .5); if (ph === 'hold') plankStop(len); else plankPhase('hold');
+}
+function plankStop(v) {
+  if (pk?.ph !== 'hold') return;
+  const { c } = pk, s = typeof v === 'number' ? v : Math.min(c.sets[pk.i], Math.floor((performance.now() - pk.t0) / 1000));
+  if (s < 1) return plankPhase('ready');
+  pk.got[pk.i] = s; if (c.test) return plankPhase('val');
+  if (++pk.i < c.sets.length) return plankPhase('rest');
+  plankSave(c, pk.got, pk.d); plankPhase('end');
+}
+function plankValue() { const n = parseInt0($('pval').value); if (!(n >= 1 && n <= 600)) { $('perr').textContent = 'Bitte eine Zahl zwischen 1 und 600 eintragen.'; return; } pk.got = [Math.round(n)]; plankSave(pk.c, pk.got, pk.d); plankClose(); toast('Test gespeichert'); }
+function plankClose() { clearInterval(pt); awake(false); pk = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
+function plankEnd() {
+  const c = plank(profile(), days(), today()); flush(); back = null; resume = false; const top = Math.max(1, ...c.tests.map(x => x.s));
+  $('info').innerHTML = `<div class="sheet mb"><div class="ptop"><h1>Plank-Challenge</h1><button data-a="iclose">Fertig</button></div><p>${c.fin ? plankGain(c) : `${c.count} von ${c.n} Plank-Tagen geschafft.`}</p><h2>Deine Tests</h2><div class="bl">${c.tests.map(x => `<div class="lv plv"><span>${short(x.d)}</span><div class="bar"><i style="width:${x.s / top * 100}%"></i></div><span>${int(x.s)} s</span></div>`).join('')}</div><dl><div><dt>Insgesamt gehalten</dt><dd>${mmss(c.total)}</dd></div></dl>${c.fin ? '<h2>So geht es weiter</h2><p>Länger als zwei Minuten am Stück musst du nicht halten. Mehr bringt dir jetzt eine schwerere Variante, zum Beispiel der Stütz mit Schultertippen oder der L-Sit unter „Skills“.</p>' : ''}</div>`;
+  $('info').hidden = false; $('info').scrollTop = 0; V.inert = true; document.body.style.overflow = 'hidden'; $('info').querySelector('button').focus();
+}
+const plankHist = p => { const c = plank(p, days(), today()); return c.count ? `<button class="rline" data-a="plankend"><span>Plank-Challenge</span><b>${Math.min(c.count, c.n)} von ${c.n} Tagen, Bestwert ${Math.max(0, ...c.tests.map(x => x.s))} s</b></button>` : ''; };
 /* ---------- Schlaf, Energie, Eiweiß: freiwillig, je ein Tipp ---------- */
 const SL = ['', 'unter 5', '5 bis 6', '6 bis 7', '7 oder mehr'], EN = ['', 'leer', 'geht so', 'gut'];
 function checkCard(p) {
@@ -450,7 +506,7 @@ function badges(p) {
   const a = days(), K = Object.keys(a).sort(), n = K.reduce((x, d) => x + !!a[d].am?.done + !!a[d].pm?.done, 0), b = bests(a), full = K.filter(d => a[d].am?.done && a[d].pm?.done).length;
   let run = 0, top = 0, prev = ''; K.filter(d => trained(a[d])).forEach(d => { run = prev && add(prev, 1) === d ? run + 1 : 1; top = Math.max(top, run); prev = d; });
   const st = K.reduce((x, d) => x + (+a[d].steps || 0), 0);
-  const L = [['Erste Einheit', n, 1], ['10 + 10 an einem Tag', full, 1], ['7 Tage in Folge', top, 7], ['Challenge, 21 Tage komplett', challenge(p, a, today()).best, CHAL.need], ['30 Tage in Folge', top, 30], ['Comeback geschafft', K.filter(d => isBack(a[d])).length, 1], ['50 verschiedene Übungen', triedBefore('9').size, 50], ['Erstes Gedicht auswendig', Object.keys(kopfStand(since(p, a, today()), today()).fin).length, 1], ['25 Einheiten', n, 25], ['100 Einheiten', n, 100], ['Erster Klimmzug', b.klimmzug?.n || 0, 1], ['10 Klimmzüge am Stück', b.klimmzug?.n || 0, 10], ['L-Sit, 10 Sekunden', b.lsit?.n || 0, 10], ['Freier Handstand', b.handstand?.n || 0, 5], ['Erster Pistol Squat', b.pistol?.n || 0, 1], ['100.000 Schritte', st, 100000]];
+  const L = [['Erste Einheit', n, 1], ['10 + 10 an einem Tag', full, 1], ['7 Tage in Folge', top, 7], ['Challenge, 21 Tage komplett', challenge(p, a, today()).best, CHAL.need], ['Plank-Challenge', Math.min(PLANK.n, plank(p, a, today()).count), PLANK.n], ['30 Tage in Folge', top, 30], ['Comeback geschafft', K.filter(d => isBack(a[d])).length, 1], ['50 verschiedene Übungen', triedBefore('9').size, 50], ['Erstes Gedicht auswendig', Object.keys(kopfStand(since(p, a, today()), today()).fin).length, 1], ['25 Einheiten', n, 25], ['100 Einheiten', n, 100], ['Erster Klimmzug', b.klimmzug?.n || 0, 1], ['10 Klimmzüge am Stück', b.klimmzug?.n || 0, 10], ['L-Sit, 10 Sekunden', b.lsit?.n || 0, 10], ['Freier Handstand', b.handstand?.n || 0, 5], ['Erster Pistol Squat', b.pistol?.n || 0, 1], ['100.000 Schritte', st, 100000]];
   return `<section class="sec"><h2>Abzeichen</h2><p class="mut" style="margin-bottom:10px">${L.filter(x => x[1] >= x[2]).length} von ${L.length} erreicht</p><div class="badges">${L.map(([t, v, g]) => `<div class="${v >= g ? 'on' : ''}"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z"/>${v >= g ? '<path class="tick" d="M12.5 20.5l5 5 10-11"/>' : ''}</svg><b>${t}</b><small>${v >= g ? 'Erreicht' : `${int(v)} von ${int(g)}`}</small></div>`).join('')}</div></section>`;
 }
 function bestList() {
@@ -472,16 +528,16 @@ function bilanz(p) {
 function vVerlauf(p) {
   const t = today(), all = days(), mon = add(t, -wd(t)), wk = [...Array(7)].map((_, i) => add(mon, i)).filter(d => d <= t);
   const u = wk.reduce((n, d) => n + !!dayOf(d).am?.done + !!dayOf(d).pm?.done, 0), st = [...Array(7)].map((_, i) => dayOf(add(t, -i)).steps).filter(x => x > 0).map(Number), bike = wk.reduce((n, d) => n + (+dayOf(d).bikeMin || 0), 0);
-  const L = levels(p, all, add(t, 1)), first = add(mon, -28), keys = Object.keys(all).filter(d => done4(all[d]).some(Boolean)).sort().reverse();
+  const L = levels(p, all, add(t, 1)), first = add(mon, -28), keys = Object.keys(all).filter(d => done4(all[d]).some(Boolean) || planked(all[d])).sort().reverse();
   const w = Object.keys(all).filter(d => all[d].kg > 0).length;
   return `<h1>Verlauf</h1>${countdown(p)}<div class="tiles"><div class="card"><b>${u}</b>von 14 Einheiten diese Woche</div><div class="card"><b>${streak(since(p, all, t), t)}</b>Trainingstage in deiner Serie</div><div class="card"><b>${st.length ? int(avg(st)) : '–'}</b>Schritte im Schnitt, 7 Tage</div><div class="card"><b>${int(bike)}</b>Radminuten diese Woche</div></div>
-  ${chalLine(p)}${bilanz(p)}${monat(p)}
+  ${chalLine(p)}${plankHist(p)}${bilanz(p)}${monat(p)}
   <section class="sec"><h2>Gewicht</h2>${w ? `<div class="seg">${[[30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr']].map(([v, n]) => `<button data-a="range" data-v="${v}" aria-pressed="${range === v}">${n}</button>`).join('')}</div><p class="tip" id="wtip"></p><svg id="wchart" role="img" aria-label="Gewichtsverlauf"></svg><p class="mut">Punkte sind einzelne Tage, die Linie ist der Schnitt der letzten 7 Tage. Tagesschwankungen von ein bis zwei Kilo sind normal.</p>` : '<p class="card">Trage unter „Heute“ dein erstes Gewicht ein, dann erscheint hier deine Kurve.</p>'}</section>
   <div class="two sec"><section class="card"><h2 style="margin-bottom:10px">Schritte</h2>${cols('ct', 'steps', 'var(--coral)', p.steps, 'Schritte')}</section><section class="card"><h2 style="margin-bottom:10px">Fahrrad</h2>${cols('cb', 'bikeMin', 'var(--blue)', 30, 'Minuten')}</section></div>
   <div class="two sec"><section><h2 style="margin-bottom:10px">Training, 5 Wochen</h2><div class="cal">${WD.map(x => `<span>${x}</span>`).join('')}${[...Array(35)].map((_, i) => { const d = add(first, i), x = dayOf(d); return `<div class="${d > t ? 'fut' : ''}" title="${short(d)}: Morgen ${x.am?.done ? 'ja' : 'nein'}, Abend ${x.pm?.done ? 'ja' : 'nein'}">${day(d).getDate()}<s><u class="${x.am?.done ? 'a' : ''}"></u><u class="${x.pm?.done ? 'p' : ''}"></u></s></div>`; }).join('')}</div><p class="mut" style="margin-top:6px">Links der Morgen, rechts der Abend.</p></section>
   <section><h2 style="margin-bottom:10px">Deine Stufen</h2>${Object.entries(GNAME).map(([k, n]) => `<div class="lv"><span>${n}</span><div class="bar"><i style="width:${L[k] / 5 * 100}%"></i></div><span>${LVN[Math.floor(L[k])]}</span></div>`).join('')}<p class="mut" style="margin-top:6px">„Zu leicht“ hebt eine Stufe an, „zu hart“ senkt sie.</p></section></div>
   ${badges(p)}${bestList()}
-  <section class="sec"><details data-d="log" ${open.log ? 'open' : ''}><summary><h2>Alle Einträge</h2></summary>${keys.length ? `<ul class="log">${keys.slice(0, 120).map(d => { const x = all[d]; return `<li><button data-a="goto" data-v="${d}"><b>${D(d, { weekday: 'short', day: 'numeric', month: 'numeric' })}</b>${[x.kg > 0 && num(x.kg) + ' kg', x.steps > 0 && int(x.steps) + ' Schritte', x.bikeMin > 0 && int(x.bikeMin) + ' Min. Rad', x.bikeKm > 0 && num(x.bikeKm) + ' km', x.walkMin > 0 && int(x.walkMin) + ' Min. zügig gegangen', x.am?.done && 'Morgen ✓', x.pm?.done && 'Abend ✓', (x.kopf?.z || x.kopf?.k || x.kopf?.w || x.kopf?.q) && 'Kopf ✓'].filter(Boolean).join(', ')}</button></li>`; }).join('')}</ul>` : '<p class="mut">Noch keine Einträge.</p>'}</details>${dl && keys.length ? '<button class="ghost" data-a="csv" style="margin-top:10px">Als Tabelle (CSV) sichern</button>' : ''}</section>`;
+  <section class="sec"><details data-d="log" ${open.log ? 'open' : ''}><summary><h2>Alle Einträge</h2></summary>${keys.length ? `<ul class="log">${keys.slice(0, 120).map(d => { const x = all[d]; return `<li><button data-a="goto" data-v="${d}"><b>${D(d, { weekday: 'short', day: 'numeric', month: 'numeric' })}</b>${[x.kg > 0 && num(x.kg) + ' kg', x.steps > 0 && int(x.steps) + ' Schritte', x.bikeMin > 0 && int(x.bikeMin) + ' Min. Rad', x.bikeKm > 0 && num(x.bikeKm) + ' km', x.walkMin > 0 && int(x.walkMin) + ' Min. zügig gegangen', x.am?.done && 'Morgen ✓', x.pm?.done && 'Abend ✓', planked(x) && 'Plank ✓', (x.kopf?.z || x.kopf?.k || x.kopf?.w || x.kopf?.q) && 'Kopf ✓'].filter(Boolean).join(', ')}</button></li>`; }).join('')}</ul>` : '<p class="mut">Noch keine Einträge.</p>'}</details>${dl && keys.length ? '<button class="ghost" data-a="csv" style="margin-top:10px">Als Tabelle (CSV) sichern</button>' : ''}</section>`;
 }
 function chart(p) {
   const s = $('wchart'); if (!s) return;
@@ -629,11 +685,11 @@ function readRows() { document.querySelectorAll('[data-r]').forEach(e => { const
 function close() { clearInterval(timer); awake(false); pl = null; $('player').hidden = true; $('player').innerHTML = ''; document.body.style.overflow = ''; draw(true); }
 function pause(on) { pl.run = !on; pl.last = performance.now(); awake(!on); }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { flush(); if (pl && pl.run) { pause(true); if (!pl.ask) paint(); } }
+  if (document.hidden) { flush(); if (pl && pl.run) { pause(true); if (!pl.ask) paint(); } if (pk?.ph === 'hold') plankStop(); else if (pk?.ph === 'pre') plankPhase('ready'); }
   else { Object.keys(patch).forEach(k => { tries[k] = 0; push(k); }); if (seen !== today()) { if (cur === seen) cur = today(); seen = today(); draw(); } }
 });
 addEventListener('online', () => Object.keys(patch).forEach(k => { tries[k] = 0; push(k); }));
-setInterval(() => { if (seen !== today() && !pl && !ts) { if (cur === seen) cur = today(); seen = today(); draw(); } }, 30000);
+setInterval(() => { if (seen !== today() && !pl && !ts && !pk) { if (cur === seen) cur = today(); seen = today(); draw(); } }, 30000);
 
 /* ---------- Erklärung einer Übung ---------- */
 let back = null, resume = false;
@@ -675,6 +731,9 @@ const ACT = {
   start, mark(v) { flush(); const s = session(profile(), days(), cur, v); put(cur, { [v]: { done: true, at: new Date().toISOString(), focus: s.focus, ex: s.list.map(e => e.id), name: s.name, log: [...new Set(s.seg.filter(g => g.log && counts(g.e)).map(g => g.e.id + '|' + g.round))], ...(s.focus === 'comeback' ? { cb: true } : {}), ...(s.long ? { long: true } : {}), work: s.sets, fb: null } }); draw(true); toast('Eingetragen'); },
   chal: chalEnd,
   chalgo() { iclose(); ACT.tab('verlauf'); },
+  plank: plankOpen, plankmark() { plankOpen(true); }, plankrun() { plankPhase('pre'); }, plankback() { plankPhase('ready'); }, plankstop: plankStop, plankskip() { plankPhase('pre'); }, planksave: plankValue, plankquit: plankClose, plankend: plankEnd,
+  plankgo() { $('plk')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); $('plk')?.querySelector('.btn')?.focus({ preventScroll: true }); },
+  plankundo() { flush(); put(cur, { plank: null }); draw(true); toast('Eintrag zurückgenommen'); },
   undo(v) { flush(); put(cur, { [v]: null }); draw(true); toast('Eintrag zurückgenommen'); },
   sel(v, b) { sel = { d: v, part: b.dataset.p }; draw(true); $('selx').scrollIntoView({ block: 'nearest' }); },
   range(v) { range = +v; draw(true); },
@@ -682,16 +741,16 @@ const ACT = {
   async link() { try { await navigator.clipboard.writeText(LINK); toast('Link kopiert'); } catch { toast('Bitte den Link der App aus der Adresszeile kopieren'); } },
   async csv() {
     const c = x => x == null ? '' : String(x).replace('.', ','), K = Object.keys(days()).sort();
-    const data = '\ufeffDatum;Gewicht kg;Schritte;Rad Min.;Rad km;Gehen Min.;Morgen;Abend;Schlaf Std.;Energie;Eiweiß;Kein Alkohol;Wasser l;Taille cm;Einbeinstand s;Finger bis Boden cm;Kalorien;Eiweiß g\n' + K.map(d => { const x = days()[d]; return [d, c(x.kg), c(x.steps), c(x.bikeMin), c(x.bikeKm), c(x.walkMin), x.am?.done ? 'ja' : '', x.pm?.done ? 'ja' : '', SL[x.check?.s] || '', EN[x.check?.e] || '', x.prot ? 'ja' : '', x.frei ? 'ja' : '', c(x.glas ? x.glas / 4 : null), c(x.body?.waist), c(x.body?.balance), c(x.body?.reach), ESSEN.sum(x).n ? ESSEN.sum(x).k : '', ESSEN.sum(x).n ? ESSEN.sum(x).p : ''].join(';'); }).join('\n');
+    const data = '\ufeffDatum;Gewicht kg;Schritte;Rad Min.;Rad km;Gehen Min.;Morgen;Abend;Schlaf Std.;Energie;Eiweiß;Kein Alkohol;Wasser l;Taille cm;Plank s;Einbeinstand s;Finger bis Boden cm;Kalorien;Eiweiß g\n' + K.map(d => { const x = days()[d]; return [d, c(x.kg), c(x.steps), c(x.bikeMin), c(x.bikeKm), c(x.walkMin), x.am?.done ? 'ja' : '', x.pm?.done ? 'ja' : '', SL[x.check?.s] || '', EN[x.check?.e] || '', x.prot ? 'ja' : '', x.frei ? 'ja' : '', c(x.glas ? x.glas / 4 : null), c(x.body?.waist), planked(x) ? x.plank.s.join(' + ') : '', c(x.body?.balance), c(x.body?.reach), ESSEN.sum(x).n ? ESSEN.sum(x).k : '', ESSEN.sum(x).n ? ESSEN.sum(x).p : ''].join(';'); }).join('\n');
     try { await dl.save({ filename: `halbzeit-${today()}.csv`, data }); } catch (e) { if (e?.code !== 'declined') toast('Speichern hat hier nicht geklappt'); }
   },
   pause() { pause(pl.run); paint(); }, next() { step(1); }, back() { step(pl.left < pl.seg[pl.i].t * 1000 - 2500 ? 0 : -1); },
-  sound() { sound = !sound; try { localStorage.setItem(KEY + 'sound', sound ? '1' : '0'); } catch { } paint(); },
+  sound() { sound = !sound; try { localStorage.setItem(KEY + 'sound', sound ? '1' : '0'); } catch { } if (pk) { const b = $('player').querySelector('[data-a=sound]'); b.textContent = sound ? 'Ton an' : 'Ton aus'; b.setAttribute('aria-pressed', sound); } else paint(); },
   ask() { pause(true); pl.ask = true; paint(); }, resume() { pl.ask = false; pause(false); paint(); }, early() { pl.early = true; finish(); }, quit() { close(); },
   kopf: kopfStart, knext: kopfNext, kton: motiv, kw(v, b) { b.replaceWith(v); }, klev(v) { kp.st[kp.i].lev = +v; kopfPaint(); }, krate(v) { kopfAnswer(kp.st[kp.i].g.id, +v); kp.i++; kopfPaint(); },
   kans(v) { const s = kp.st[kp.i]; s.pick = +v; kopfAnswer(s.id, s.o[s.pick] === stueck(s.id).a ? 1 : 0); kopfPaint(); },
   kopfon() { const on = profile().kopf === false; put('profile', { kopf: on }); draw(true); toast(on ? 'Kopf-Minuten an' : 'Kopf-Minuten aus'); },
-  info, iclose, move() { FIG.force = true; try { localStorage.setItem('fit1010move', '1'); } catch { } const i = $('info').hidden ? null : $('info').querySelector('h1').textContent; if (i) $('info').querySelector('.stage').innerHTML = fig(Object.values(EX).find(e => e.name === i)); document.querySelectorAll('.mvw').forEach(e => e.remove()); if (pl) paint(); else if (ts) testPaint(); else draw(true); },
+  info, iclose, move() { FIG.force = true; try { localStorage.setItem('fit1010move', '1'); } catch { } const i = $('info').hidden ? null : $('info').querySelector('h1').textContent; if (i) $('info').querySelector('.stage').innerHTML = fig(Object.values(EX).find(e => e.name === i)); document.querySelectorAll('.mvw').forEach(e => e.remove()); if (pl) paint(); else if (ts) testPaint(); else if (pk) plankPaint(); else draw(true); },
   edit, test() { testStart(); }, tgo: testGo, tnext: testNext, tskip() { testNext(true); }, tquit() { testEnd(); },
   cnt(v) { const i = lastSet(), g = pl.seg[i], h = HOLD.has(g.e), l = goalOf(g).n; pl.n[i] = pl.n[i] == null ? l || (h ? 10 : 5) : clamp(pl.n[i] + v * (h ? 5 : 1), 0, 600); $('lv').innerHTML = `${pl.n[i]}<small> ${unit(g.e)}</small>`; },
   pkg(v) { const id = pl.seg[lastSet()].e, w = EX[id].eq === 'D' ? [0, ...dbs(profile())] : null; pl.kg[id] = w ? (v > 0 ? w.find(x => x > kgOf(id)) ?? w.at(-1) : w.filter(x => x < kgOf(id)).at(-1) ?? 0) : clamp(Math.round((kgOf(id) + +v * (kgOf(id) >= 10 ? 2 : 1)) * 10) / 10, 0, 100); $('kv').innerHTML = `${kgT(pl.kg[id])}<small> kg</small>`; },
@@ -708,11 +767,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('toggle', e => { if (e.target.dataset?.d) open[e.target.dataset.d] = e.target.open; }, true);
 document.addEventListener('keydown', e => {
   if (!$('info').hidden) { if (e.key === 'Escape') iclose(); if (e.key === 'Tab') { const f = [...$('info').querySelectorAll('button:not(:disabled),a')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } return; }
-  if (!pl && !ts) return;
+  if (!pl && !ts && !pk) return;
   if (pl && e.key === 'Escape' && !pl.end && !pl.ask) ACT.ask();
   if (e.key === 'Tab') { const f = [...$('player').querySelectorAll('button,input')], i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } }
 });
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'schritte' && !pl) return showSteps(); if (TABS[h] && h !== tab) ACT.tab(h); });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'schritte' && !pl && !pk) return showSteps(); if (TABS[h] && h !== tab) ACT.tab(h); });
 let rw = 0; const ro = new ResizeObserver(() => { if (innerWidth !== rw) { rw = innerWidth; const p = profile(); if (p && tab === 'verlauf') chart(p); } }); ro.observe(V);
 
 const boot = s => {

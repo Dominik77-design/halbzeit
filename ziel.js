@@ -80,4 +80,20 @@ function chalSum(days, c) {
   const X = [...Array(c.need)].map((_, i) => days[add(c.a, i)] || {}), U = X.flatMap(x => [x.am, x.pm]).filter(u => u?.done), m = a => a.reduce((x, y) => x + +y.kg, 0) / a.length;
   return { units: U.length, min: U.reduce((n, u) => n + (u.cb ? 5 : u.long ? 28 : 10), 0), ex: new Set(U.flatMap(u => u.ex || [])).size, easy: X.filter(x => x.easy).length, kg: m(X.slice(-5)) - m(X.slice(0, 5)) };
 }
-if (typeof module !== 'undefined') module.exports = { CHAL, challenge, chalOpen, chalSum, glasses, tired, cardioMin, birthday, stages, goals, month };
+// Plank-Challenge ab dem Programmstart: PLANK.n Plank-Tage, nicht zwingend am Stück. Tag 1, 11, 21 und der letzte sind Tests, dazwischen folgt alles aus dem letzten Test.
+// Tagesfeld plank: { s: gehaltene Sekunden je Satz, g: Ziel je Satz, e: Übung, t: true beim Test }.
+const PLANK = { n: 30, max: 120, test: 180, rest: 45 };
+const PLF = [.5, .6, .65, .5, .7, .75, .5, .8, .5];
+const planked = x => Array.isArray(x?.plank?.s) && x.plank.s.length > 0;
+function plank(p, days, date) {
+  const all = Object.keys(days).filter(d => d >= p.start && planked(days[d])).sort(), L = all.filter(d => d < date), T = all.filter(d => days[d].plank.t), i = L.length + 1;
+  const base = { n: PLANK.n, i, count: all.length, tests: T.map(d => ({ d, s: days[d].plank.s[0] })), total: all.reduce((a, d) => a + days[d].plank.s.reduce((x, y) => x + y, 0), 0), wait: date < p.start ? diff(date, p.start) : 0, done: planked(days[date]), fin: all[PLANK.n - 1] || null };
+  const last = L.filter(d => days[d].plank.t).pop(), M = last && days[last].plank.s[0];
+  if (!M || i % 10 === 1 || i === PLANK.n) return { ...base, test: true, sets: [PLANK.test], e: 'plank', old: M || null };
+  const since = L.filter(d => d > last), j = since.length, next = (i + 1) % 10 === 1 || i + 1 === PLANK.n, easy = !!days[date]?.easy;
+  // Klappt ein Satz deutlich nicht, werden die nächsten Tage bis zum Test etwas kürzer.
+  const miss = since.filter(d => days[d].plank.s.some(x => x < days[d].plank.g * .8)).length, f = next || easy ? .5 : PLF[Math.min(j, PLF.length - 1)], light = f === .5;
+  const side = light && !easy && !next && j > 0, r = (x, top) => Math.min(top, Math.max(5, Math.round(x / 5) * 5)), g = side ? r(M * .35, 45) : r(M * f * .9 ** miss, PLANK.max);
+  return { ...base, test: false, light, side, e: !side ? 'plank' : M >= 60 ? 'seitstuetz' : 'seitknie', sets: Array(light ? 2 : 3).fill(g), old: M };
+}
+if (typeof module !== 'undefined') module.exports = { PLANK, plank, planked, CHAL, challenge, chalOpen, chalSum, glasses, tired, cardioMin, birthday, stages, goals, month };
