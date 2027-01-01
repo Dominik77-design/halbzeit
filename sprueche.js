@@ -89,4 +89,85 @@ const SPRUECHE = {
     ['Letzte gute Idee des Tages', 'Oder die erste des Abends. Such es dir aus.']
   ]
 };
-if (typeof module !== 'undefined') module.exports = SPRUECHE;
+// Überraschungen zwischendurch nach Thema. {n} {tage} {alter} {nr} {need} setzt der Service Worker auf dem Gerät ein.
+const ZWISCHENDURCH = {
+  wasser: [
+    ['Genug getrunken?', 'Ein Glas Wasser, und du strahlst wieder wie heute früh.'],
+    ['Kleine Erfrischung?', 'Das Glas steht bestimmt ganz in deiner Nähe.'],
+    ['Prost', 'Aufs Leben, auf dich, auf ein Glas Wasser.'],
+    ['Deine Muskeln hätten gern etwas zu trinken', 'Sie nehmen, was der Hahn empfiehlt.'],
+    ['Wasserstandsmeldung', 'Da geht noch ein Gläschen.'],
+    ['Der Sommelier empfiehlt', 'Leitungswasser, aktueller Jahrgang, herrlich klar.'],
+    ['Schluck für Schluck', 'So einfach kann eine gute Idee sein.'],
+    ['Darf ich nachschenken?', 'Nur gedanklich. Den Rest schaffst du mit links.'],
+    ['Kurze Trinkpause', 'Sogar Zimmerpflanzen schwören darauf.'],
+    ['Ein Glas auf dich', 'Still oder mit Sprudel, ganz nach Laune.']
+  ],
+  wasserfertig: [
+    ['Trinkziel geschafft', 'Die Quelle zieht den Hut.'],
+    ['Bestens gewässert', 'So blüht man auf.'],
+    ['Alle Gläser voll erwischt', 'Ein spritziger Auftritt.']
+  ],
+  morgen: [
+    ['Heute Morgen schon trainiert?', 'Wenn ja: Hut ab, trag es noch ein. Wenn nein: Zehn Minuten passen immer.'],
+    ['Na, schon bewegt heute?', 'Die Matte nimmt auch spätere Gäste.'],
+    ['Der Vormittag ist dehnbar', 'Du gleich auch, wenn du magst.'],
+    ['Noch ein Plätzchen frei', 'In deinem Tag, für zehn gute Minuten.'],
+    ['Kleiner Gedanke am Rande', 'Dein Training ist da, wann immer du es bist.']
+  ],
+  morgenfertig: [
+    ['Morgentraining: erledigt', 'Man sieht es dir an. Ehrlich.'],
+    ['Du hast heute schon geglänzt', 'Und der Tag hat noch Platz.'],
+    ['Stark angefangen', 'Der Rest darf leicht werden.'],
+    ['Kurzer Applaus', 'Für heute Morgen. Zugabe gern am Abend.'],
+    ['Haken dran', 'Das Morgentraining kann dir keiner mehr nehmen.']
+  ],
+  geburtstag: [
+    ['Noch {n} {tage} bis zur {alter}', 'Und du wirst jeden Tag ein bisschen besser.'],
+    ['{n} {tage} bis zum {alter}. Geburtstag', 'Das wird ein Auftritt.'],
+    ['Countdown: {n}', 'Die {alter} darf sich auf dich freuen.'],
+    ['In {n} {tage_dativ} feiern wir die {alter}', 'Bis dahin polieren wir die Form.'],
+    ['{n} {tage} noch', 'Die {alter} ahnt noch nicht, wie gut du aussiehst.'],
+    ['{alter} ist auch nur eine Zahl', 'In {n} {tage_dativ} ist es deine beste.'],
+    ['Halbzeit in {n} {tage_dativ}', 'Die zweite Hälfte spielst du in Topform.'],
+    ['Die Torte hat noch {n} {tage} Zeit', 'Du bist jetzt schon das Sahnestück.']
+  ],
+  jubel: [['Heute ist dein Tag', 'Alles Gute zum {alter}. Geburtstag! Du siehst fantastisch aus.'], ['{alter} Jahre, beste Form', 'Heute wird gefeiert. Auf dich!'], ['Halbzeitpfiff', 'Herzlichen Glückwunsch zum {alter}. Der beste Teil fängt gerade an.']],
+  challenge: [
+    ['Tag {nr} von {need}', 'Du machst das ausgesprochen gut.'],
+    ['{nr} von {need}', 'Klingt nach einer Serie. Sieht auch so aus.'],
+    ['Heute ist Tag {nr}', 'Ich erzähle es gern weiter: Hier läuft etwas Großes.'],
+    ['Deine Challenge steht bei {nr}', 'Ich bin offiziell beeindruckt.']
+  ],
+  plank: [
+    ['Ein Brett von einem Menschen gesucht', 'Die Plank wartet noch auf dich.'],
+    ['Heute schon geplankt?', 'Kurz halten, lange stolz sein.'],
+    ['Der Boden ist frei', 'Unterarme drauf, Blick nach unten, lächeln.'],
+    ['Körperspannung, bitte', 'Die heutige Plank ist schnell erledigt.']
+  ],
+  bewegung: [
+    ['Treppe oder Aufzug?', 'Die Treppe hat heute nach dir gefragt.'],
+    ['Eine Runde um den Block?', 'Die frische Luft ist schon draußen.'],
+    ['Das Fahrrad klingelt', 'Es hätte Lust auf einen Ausflug.'],
+    ['Fünf Minuten gehen', 'Gute Ideen kommen gern zu Fuß.'],
+    ['Steh kurz auf', 'Der Stuhl kommt auch mal ohne dich zurecht.'],
+    ['Deine Schuhe schauen so', 'Ich glaube, sie wollen raus.']
+  ],
+  strecken: [
+    ['Einmal lang machen', 'Arme hoch, tief einatmen, großartig aussehen.'],
+    ['Schultern runter', 'So. Gleich noch eleganter.'],
+    ['Drei tiefe Atemzüge', 'Gratis, sofort verfügbar, sehr zu empfehlen.'],
+    ['Haltung, bitte', 'Als würde gleich jemand ein Foto machen.'],
+    ['Kurz den Nacken lockern', 'Er trägt schließlich den klügsten Teil von dir.']
+  ],
+  lob: [
+    ['Nur mal so', 'Du machst das richtig gut.'],
+    ['Kurze Durchsage', 'Du bist heute besonders gut gelungen.'],
+    ['Falls es heute noch keiner gesagt hat', 'Schön, dass es dich gibt.'],
+    ['Kleine Erinnerung an dich', 'Du hast schon ganz andere Dinge geschafft.'],
+    ['Eilmeldung', 'Weiterhin keine Anzeichen dafür, dass dich etwas aufhält.'],
+    ['Zwischenstand', 'Du liegst vorn.'],
+    ['Ganz ohne Anlass', 'Ein Lächeln. Bitte weiterreichen.']
+  ]
+};
+if (typeof module !== 'undefined') module.exports = { SPRUECHE, ZWISCHENDURCH };

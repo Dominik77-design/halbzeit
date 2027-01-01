@@ -25,8 +25,19 @@ const teile = t => Object.fromEntries(F.formatToParts(t).map(p => [p.type, p.val
 export const heute = t => { const p = teile(t); return `${p.year}-${p.month}-${p.day}`; };
 const versatz = t => { const p = teile(t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000; };
 export const zeitpunkt = (tag, uhr) => { const g = Date.parse(`${tag}T${uhr}:00Z`); return g - versatz(g - versatz(g)); };
+const min = u => +u.slice(0, 2) * 60 + +u.slice(3);
+// Überraschungen: x.mehr Nachrichten am Tag zwischen x.von und x.bis, mindestens eine Stunde auseinander und entfernt von den festen Zeiten.
+// Die Zeiten sind zufällig, für denselben Tag aber immer gleich, damit sie beim Neuberechnen nicht springen.
+export function zufall(x, tag) {
+  const n = Math.min(3, x.mehr || 0); if (!n) return [];
+  let h = 2166136261; for (const c of (x.auth || '') + tag) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const r = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const a = min(x.von || '10:00'), b = min(x.bis || '20:00'), fest = [min(x.am), min(x.pm)], L = [];
+  for (let i = 0; i < 400 && L.length < n; i++) { const t = a + Math.floor(r() * (b - a + 1)); if ([...fest, ...L].every(y => Math.abs(y - t) >= 60)) L.push(t); }
+  return L.sort((p, q) => p - q).map((t, i) => ({ slot: 'x' + (i + 1), uhr: String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') }));
+}
 // Nächste Erinnerung nach dem Zeitpunkt now, frühestens am Tag x.ab.
 export function naechste(x, now) {
   const h = heute(now); let d = Date.parse((x.ab > h ? x.ab : h) + 'T12:00:00Z');
-  for (; ; d += 864e5) { const date = new Date(d).toISOString().slice(0, 10), L = ['am', 'pm'].map(slot => ({ at: zeitpunkt(date, x[slot]), slot, date })).filter(n => n.at > now).sort((a, b) => a.at - b.at); if (L.length) return L[0]; }
+  for (; ; d += 864e5) { const date = new Date(d).toISOString().slice(0, 10), L = [{ slot: 'am', uhr: x.am }, { slot: 'pm', uhr: x.pm }, ...zufall(x, date)].map(({ slot, uhr }) => ({ at: zeitpunkt(date, uhr), slot, date })).filter(n => n.at > now).sort((a, b) => a.at - b.at); if (L.length) return L[0]; }
 }

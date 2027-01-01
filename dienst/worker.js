@@ -32,7 +32,7 @@ export class Wecker extends DurableObject {
     if (!/^[\w-]{80,100}$/.test(j.p256dh || '') || !/^[\w-]{16,40}$/.test(j.auth || '') || !ZEIT.test(j.am) || !ZEIT.test(j.pm) || !TAG.test(j.ab)) return { s: 400, fehler: 'Angaben unvollständig' };
     const k = await this.id(j.endpoint), alt = await this.ctx.storage.get(k);
     if (!alt && (await this.ctx.storage.list({ prefix: 'sub:' })).size >= MAX) return { s: 429, fehler: 'voll' };
-    const x = { endpoint: j.endpoint, p256dh: j.p256dh, auth: j.auth, am: j.am, pm: j.pm, ab: j.ab, fertig: alt?.fertig || [], test: alt?.test || 0 };
+    const x = { endpoint: j.endpoint, p256dh: j.p256dh, auth: j.auth, am: j.am, pm: j.pm, ab: j.ab, mehr: [0, 1, 2, 3].includes(j.mehr) ? j.mehr : 0, von: ZEIT.test(j.von) ? j.von : '10:00', bis: ZEIT.test(j.bis) ? j.bis : '20:00', fertig: alt?.fertig || [], test: alt?.test || 0 };
     x.next = naechste(x, Date.now()); await this.ctx.storage.put(k, x); await this.stellen();
     return { ok: true, next: x.next.at };
   }
@@ -52,7 +52,7 @@ export class Wecker extends DurableObject {
     try {
       const v = await this.vapid(), aud = new URL(x.endpoint).origin; let a = await this.ctx.storage.get('jwt:' + aud);
       if (!a || a.bis < Date.now()) { a = { t: await ausweis(v, aud, SEITE), bis: Date.now() + 6 * 36e5 }; await this.ctx.storage.put('jwt:' + aud, a); }
-      const r = await fetch(x.endpoint, { method: 'POST', headers: { TTL: '7200', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: `vapid t=${a.t}, k=${v.pub}` }, body: await verschluesseln(x, JSON.stringify(inhalt)) });
+      const r = await fetch(x.endpoint, { method: 'POST', headers: { TTL: inhalt.s[0] === 'x' ? '2700' : '7200', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: `vapid t=${a.t}, k=${v.pub}` }, body: await verschluesseln(x, JSON.stringify(inhalt)) });
       await r.body?.cancel(); return r.status;
     } catch { return 0; }
   }
@@ -60,7 +60,7 @@ export class Wecker extends DurableObject {
     const now = Date.now();
     for (const [k, x] of await this.ctx.storage.list({ prefix: 'sub:' })) {
       const n = x.next; if (n.at > now) continue;
-      const due = n.due || n.at, weg = x.fertig.includes(n.date + n.slot) || now - due > 90 * 6e4;
+      const due = n.due || n.at, weg = x.fertig.includes(n.date + n.slot) || now - due > (n.slot[0] === 'x' ? 30 : 90) * 6e4;
       // Erst weiterstellen, dann senden: lieber einmal keine Nachricht als zwei.
       x.next = naechste(x, Math.max(now, due)); await this.ctx.storage.put(k, x); if (weg) continue;
       const s = await this.senden(x, { s: n.slot, d: n.date });
