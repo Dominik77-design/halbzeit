@@ -4,6 +4,9 @@
   "main": "dienst/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "WECKER", "class_name": "Wecker" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Wecker"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Wecker"] }],
+  // Nur für Vorschau-Baue anderer Zweige (gh-pages): eigener, leerer Speicher, der laufende Dienst bleibt unberührt.
+  "previews": { "durable_objects": { "bindings": [{ "name": "WECKER", "class_name": "Wecker" }] } }
 }
